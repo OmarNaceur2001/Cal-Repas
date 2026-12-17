@@ -11,7 +11,7 @@ import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/AppStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { calculateBmi, computeMealTotals, minKcalForSex, MEAL_TYPE_LABELS } from '../lib/nutrition';
-import { formatDecimalFr, formatNumberFr, formatShortFrenchDate } from '../lib/date';
+import { formatNumberFr, formatShortFrenchDate } from '../lib/date';
 import type { FoodItem, Meal, MealItem, MealType, ThemeMode } from '../types/calrepas';
 
 const mealTypes: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
