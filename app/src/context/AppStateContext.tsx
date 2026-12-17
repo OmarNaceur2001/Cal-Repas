@@ -344,6 +344,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const stateRef = useRef(state);
+  const mealWriteQueueRef = useRef<Record<string, Promise<void>>>({});
   stateRef.current = state;
 
   const applyAuthenticatedUser = async (user: User | null) => {
@@ -577,29 +578,53 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const updateMeal = async (updated: Meal): Promise<void> => {
-    const client = getSupabaseClient();
-    const user = await requireCurrentUser(client);
-    const { error: mealError } = await client.from('meals').update({
-      name: updated.name,
-      meal_type: updated.mealType,
-      meal_date: updated.date,
-      portions: updated.portions,
-      is_favorite: Boolean(updated.isFavorite),
-    }).eq('id', updated.id).eq('user_id', user.id);
-    if (mealError) throw mealError;
-
-    const { error: removeItemsError } = await client.from('meal_items')
-      .delete().eq('meal_id', updated.id).eq('user_id', user.id);
-    if (removeItemsError) throw removeItemsError;
-    if (updated.items.length > 0) {
-      const { error: insertItemsError } = await client.from('meal_items')
-        .insert(updated.items.map((item) => mealItemToRow(item, updated.id, user.id)));
-      if (insertItemsError) throw insertItemsError;
-    }
+    const previousMeal = stateRef.current.meals.find((meal) => meal.id === updated.id);
+    // Keep the editor responsive while serializing writes for the same meal.
     setState((prev) => ({
       ...prev,
       meals: prev.meals.map((meal) => meal.id === updated.id ? updated : meal),
     }));
+
+    const previousWrite = mealWriteQueueRef.current[updated.id] ?? Promise.resolve();
+    const nextWrite = previousWrite.catch(() => undefined).then(async () => {
+      const client = getSupabaseClient();
+      const user = await requireCurrentUser(client);
+      const { error: mealError } = await client.from('meals').update({
+        name: updated.name,
+        meal_type: updated.mealType,
+        meal_date: updated.date,
+        portions: updated.portions,
+        is_favorite: Boolean(updated.isFavorite),
+      }).eq('id', updated.id).eq('user_id', user.id);
+      if (mealError) throw mealError;
+
+      const { error: removeItemsError } = await client.from('meal_items')
+        .delete().eq('meal_id', updated.id).eq('user_id', user.id);
+      if (removeItemsError) throw removeItemsError;
+      if (updated.items.length > 0) {
+        const { error: insertItemsError } = await client.from('meal_items')
+          .insert(updated.items.map((item) => mealItemToRow(item, updated.id, user.id)));
+        if (insertItemsError) throw insertItemsError;
+      }
+    });
+    mealWriteQueueRef.current[updated.id] = nextWrite;
+
+    try {
+      await nextWrite;
+    } catch (error) {
+      // Do not overwrite a newer keystroke with an older failed write.
+      setState((prev) => ({
+        ...prev,
+        meals: prev.meals.map((meal) =>
+          meal.id === updated.id && meal === updated && previousMeal ? previousMeal : meal,
+        ),
+      }));
+      throw error;
+    } finally {
+      if (mealWriteQueueRef.current[updated.id] === nextWrite) {
+        delete mealWriteQueueRef.current[updated.id];
+      }
+    }
   };
 
   const deleteMeal = async (mealId: string): Promise<void> => {

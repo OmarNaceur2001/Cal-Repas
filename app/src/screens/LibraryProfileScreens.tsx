@@ -183,6 +183,8 @@ export function FoodEditorScreen() {
 export function ProfileScreen() {
   const navigate = useNavigate();
   const { state, signOut } = useAppState();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const profile = state.profile;
   return <MobileShell showBottomNav><main className="flex-1 px-5 pt-6 pb-8 flex flex-col gap-4">
     <header className="flex items-center justify-between"><h1 className="text-headline-lg-mobile text-ink">Profil</h1><button type="button" onClick={() => navigate('/parametres')} aria-label="Paramètres" className="w-11 h-11 rounded-full bg-surface flex items-center justify-center"><Settings /></button></header>
@@ -194,7 +196,8 @@ export function ProfileScreen() {
       <button type="button" onClick={() => navigate('/abonnement')} className="min-h-[62px] flex items-center gap-3 text-left"><Crown className="w-5 h-5 text-ink-muted" /><span className="flex-1"><span className="block text-title-md text-ink">Abonnement CalRepas+</span><span className="block text-label-md text-ink-muted">Offres et fonctionnalités premium</span></span><ChevronRight className="w-4 h-4 text-ink-muted" /></button>
       <button type="button" onClick={() => navigate('/parametres')} className="min-h-[56px] flex items-center gap-3 text-left"><Settings className="w-5 h-5 text-ink-muted" /><span className="flex-1 text-title-md text-ink">Paramètres de l’application</span><ChevronRight className="w-4 h-4 text-ink-muted" /></button>
     </section>
-    <PageButton onClick={() => { signOut(); navigate('/bienvenue', { replace: true }); }}><LogOut className="w-4 h-4" />Se déconnecter</PageButton>
+    {signOutError && <p role="alert" className="text-label-md text-error">{signOutError}</p>}
+    <PageButton onClick={async () => { if (signingOut) return; setSigningOut(true); setSignOutError(null); try { await signOut(); navigate('/bienvenue', { replace: true }); } catch (error) { setSignOutError(error instanceof Error ? error.message : 'Impossible de se déconnecter.'); } finally { setSigningOut(false); } }}><LogOut className="w-4 h-4" />{signingOut ? 'Déconnexion…' : 'Se déconnecter'}</PageButton>
   </main></MobileShell>;
 }
 
@@ -208,20 +211,29 @@ export function GoalsScreen() {
   const [fat, setFat] = useState(String(profile?.fatG ?? 67));
   const [target, setTarget] = useState(String(profile?.targetWeightKg ?? 65));
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const minKcal = minKcalForSex(profile?.sex ?? 'female');
-  const save = (e: FormEvent) => {
+  const save = async (e: FormEvent) => {
     e.preventDefault();
     const values = [kcal, carbs, protein, fat, target].map(Number);
     if (values.some((v) => !Number.isFinite(v)) || values[0] < minKcal || values[0] > 5000 || values[1] < 50 || values[1] > 400 || values[2] < 50 || values[2] > 250 || values[3] < 20 || values[3] > 150 || values[4] < 30 || values[4] > 300) { setError('Vérifie les valeurs saisies et les limites autorisées.'); return; }
     if (profile && calculateBmi(values[4], profile.heightCm) < 18.5) { setError('Le poids cible donnerait un IMC inférieur à 18,5. Choisis une valeur plus élevée.'); return; }
-    updateProfileGoals({ dailyKcal: Math.round(values[0]), carbsG: Math.round(values[1]), proteinG: Math.round(values[2]), fatG: Math.round(values[3]), targetWeightKg: Math.round(values[4] * 10) / 10 });
-    navigate('/profil');
+    setSaving(true);
+    setError('');
+    try {
+      await updateProfileGoals({ dailyKcal: Math.round(values[0]), carbsG: Math.round(values[1]), proteinG: Math.round(values[2]), fatG: Math.round(values[3]), targetWeightKg: Math.round(values[4] * 10) / 10 });
+      navigate('/profil');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer les objectifs.');
+    } finally {
+      setSaving(false);
+    }
   };
   return <MobileShell className="px-5 py-6 gap-4"><HeaderBar title="Modifier les objectifs" /><form onSubmit={save} className="flex flex-col gap-4">
     {[{ label: 'Objectif calorique', unit: 'kcal', value: kcal, set: setKcal, min: minKcal, max: 5000, step: 50 }, { label: 'Glucides', unit: 'g', value: carbs, set: setCarbs, min: 50, max: 400, step: 5 }, { label: 'Protéines', unit: 'g', value: protein, set: setProtein, min: 50, max: 250, step: 5 }, { label: 'Lipides', unit: 'g', value: fat, set: setFat, min: 20, max: 150, step: 5 }].map((item) => <section key={item.label} className={cardClass + ' flex flex-col gap-3'}><div className="flex items-center justify-between"><label htmlFor={item.label} className="text-title-md text-ink">{item.label}</label><span className="text-label-md text-ink-muted">{item.unit}</span></div><input id={item.label} type="number" min={item.min} max={item.max} step={item.step} value={item.value} onChange={(e) => item.set(e.target.value)} className={fieldClass} /><input aria-label={item.label + ' slider'} type="range" min={item.min} max={item.max} step={item.step} value={Math.min(item.max, Math.max(item.min, Number(item.value) || item.min))} onChange={(e) => item.set(e.target.value)} className="w-full accent-[#2FBF71]" /></section>)}
     <section className={cardClass}><label className="text-title-md text-ink">Poids cible (kg)</label><input type="number" min="30" max="300" step="0.1" value={target} onChange={(e) => setTarget(e.target.value)} className={fieldClass + ' mt-2'} /></section>
     {error && <p role="alert" className="text-label-md text-error">{error}</p>}
-    <button type="submit" className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg">Enregistrer les objectifs</button>
+    <button type="submit" disabled={saving} className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg">{saving ? 'Enregistrement…' : 'Enregistrer les objectifs'}</button>
   </form></MobileShell>;
 }
 

@@ -243,7 +243,7 @@ export function MealDetailScreen() {
         <div className="flex flex-col gap-2 pt-2">
           <button
             type="button"
-            onClick={() => toggleMealFavorite(meal.id)}
+            onClick={() => void toggleMealFavorite(meal.id).catch((error) => setActionError(error instanceof Error ? error.message : 'Impossible de modifier le favori.'))}
             className="w-full min-h-[48px] px-6 rounded-full bg-surface border border-outline-variant text-ink flex items-center justify-center gap-2 text-label-lg"
           >
             <Heart
