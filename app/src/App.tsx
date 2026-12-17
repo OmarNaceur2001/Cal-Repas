@@ -31,7 +31,6 @@ import {
   ProfileScreen,
   SettingsScreen,
 } from './screens/LibraryProfileScreens';
-import './App.css';
 
 function AppRoutes() {
   return (
