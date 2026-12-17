@@ -93,7 +93,7 @@ interface AppStateContextValue {
   signInWithGoogle: () => Promise<void>;
   saveOnboardingProfile: () => Promise<void>;
   signOut: () => Promise<void>;
-  deleteAccount: () => void;
+  deleteAccount: () => Promise<void>;
   updateProfileGoals: (patch: Partial<Pick<UserProfile, 'dailyKcal' | 'carbsG' | 'proteinG' | 'fatG' | 'targetWeightKg'>>) => Promise<void>;
   acceptAiConsent: () => void;
   saveDraftMealToJournal: (meal: DraftScanMeal, dateKey?: string) => Promise<Meal>;
@@ -489,11 +489,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setState(EMPTY_STATE);
   };
 
-  const deleteAccount = () => {
+  const deleteAccount = async (): Promise<void> => {
+    const client = getSupabaseClient();
+    const { error } = await client.functions.invoke('delete-account', { body: {} });
+    if (error) throw error;
+    await client.auth.signOut({ scope: 'local' });
+    localStorage.removeItem(ACTIVE_USER_KEY);
+    localStorage.removeItem(STORAGE_KEY);
     setDraftScanMeal(null);
     setPendingScanPhoto(null);
     setState(EMPTY_STATE);
-    localStorage.removeItem(STORAGE_KEY);
   };
 
   const updateProfileGoals = async (

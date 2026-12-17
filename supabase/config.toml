@@ -2,3 +2,6 @@ project_id = "calrepas"
 
 [functions.analyze-meal]
 verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
