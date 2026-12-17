@@ -13,6 +13,27 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function parseKeySet(name: string): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(Deno.env.get(name) ?? '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([key, value]) => typeof key === 'string' && typeof value === 'string'),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function getSupabaseKeys() {
+  const publishableKeys = parseKeySet('SUPABASE_PUBLISHABLE_KEYS');
+  const secretKeys = parseKeySet('SUPABASE_SECRET_KEYS');
+  return {
+    anonKey: publishableKeys.default || Deno.env.get('SUPABASE_ANON_KEY'),
+    serviceRoleKey: secretKeys.default || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
+  };
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -21,8 +42,7 @@ Deno.serve(async (request) => {
   if (!authorization?.startsWith('Bearer ')) return json({ error: 'Authentication required.' }, 401);
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const { anonKey, serviceRoleKey } = getSupabaseKeys();
   if (!supabaseUrl || !anonKey || !serviceRoleKey) return json({ error: 'Server configuration is incomplete.' }, 500);
 
   const userClient = createClient(supabaseUrl, anonKey, {
