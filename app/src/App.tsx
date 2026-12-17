@@ -30,6 +30,7 @@ import {
   PrivacyScreen,
   ProfileScreen,
   SettingsScreen,
+  TermsScreen,
 } from './screens/LibraryProfileScreens';
 
 function AppRoutes() {
@@ -65,6 +66,7 @@ function AppRoutes() {
         <Route path="/objectifs" element={<GoalsScreen />} />
         <Route path="/parametres" element={<SettingsScreen />} />
         <Route path="/confidentialite" element={<PrivacyScreen />} />
+        <Route path="/conditions" element={<TermsScreen />} />
         <Route path="/abonnement" element={<PaywallScreen />} />
         <Route path="/suppression-compte" element={<AccountDeletionPage />} />
 
