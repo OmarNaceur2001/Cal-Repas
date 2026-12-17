@@ -93,7 +93,7 @@ Après configuration et déploiement, vérifie dans cet ordre :
 
 ## Validation déjà obtenue
 
-GitHub Actions a exécuté avec succès `npm ci`, `npm run build` et `npx vitest run` sur le code de cette branche le 17 décembre 2026 (run 50074024090). Cela valide l'installation, la compilation TypeScript/Vite et les tests unitaires existants. Cela ne valide pas les appels réseau réels, la configuration Supabase, Gemini, ni le fonctionnement Android.
+GitHub Actions a exécuté avec succès `npm ci`, `npm run build` et `npx vitest run` sur le code de cette branche le 17 décembre 2026 (run 50074024090). Cela valide l'installation, la compilation TypeScript/Vite et les tests unitaires existants. Le workflow vérifie également les types des deux Supabase Edge Functions avec Deno (après le commit qui introduit cette étape). Cela ne valide pas les appels réseau réels, la configuration Supabase, Gemini, ni le fonctionnement Android.
 
 ## Fonctions qui restent à intégrer ou à valider
 
