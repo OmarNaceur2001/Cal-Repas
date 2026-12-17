@@ -1,24 +1,42 @@
-# CalRepas — configuration backend et tests
+# CalRepas — configuration backend et validation
 
-Cette branche conserve les composants et les styles de l'interface. Elle ajoute les connexions backend nécessaires, mais les fonctions Supabase doivent être déployées et configurées dans le projet de l'application avant de fonctionner sur un appareil.
+Cette branche conserve la stack et le design Vite + React + TypeScript. Les fonctions serveur sont ajoutées dans Supabase Edge Functions. Elles ne seront opérationnelles sur ton projet qu'après configuration et déploiement.
 
-## 1. Mettre à jour la dépendance et le lockfile
+## 1. Récupérer la branche
 
-Dans PowerShell :
+Avant de changer de branche, vérifie tes modifications locales :
 
 ```powershell
 cd D:\stitch_calrepas_ai_nutrition_tracker
+git status --short
+```
+
+Si tu as des modifications locales non sauvegardées, protège-les :
+
+```powershell
+git stash push -u -m "local CalRepas changes before backend branch"
 git fetch origin
 git switch fix/functional-backend
+```
+
+Si la branche locale n'existe pas encore :
+
+```powershell
+git switch --track -c fix/functional-backend origin/fix/functional-backend
+```
+
+Puis installe et vérifie l'application :
+
+```powershell
 cd app
-npm install
+npm ci
 npm run build
 npx vitest run
 ```
 
-`npm install` met à jour `app/package-lock.json` pour la nouvelle dépendance `@supabase/supabase-js`. Ne lance pas `npm ci` avant que ce lockfile soit à jour.
+Le `package-lock.json` est synchronisé. Tu n'as pas besoin de lancer `npm install`.
 
-## 2. Variables côté navigateur
+## 2. Configuration du navigateur
 
 Créer ou compléter `app/.env.local` :
 
@@ -27,79 +45,111 @@ VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
 ```
 
-La clé Publishable est prévue pour le client. Ne mets jamais la clé Gemini ni la clé service_role dans ce fichier. Redémarre Vite après avoir modifié les variables.
+Récupère le Project URL et la Publishable Key dans les réglages API du projet Supabase existant. La Publishable Key peut être présente dans le navigateur. Ne mets jamais `GEMINI_API_KEY` ou `SUPABASE_SERVICE_ROLE_KEY` dans `app/.env.local`.
 
-## 3. Appliquer le schéma Supabase
+Après modification du fichier, redémarre Vite :
 
-Le projet Supabase existant peut être réutilisé. Avec le CLI :
+```powershell
+npm run dev -- --host 0.0.0.0
+```
+
+## 3. Appliquer les migrations à Supabase
+
+Le projet Supabase déjà créé peut être réutilisé. Depuis le dossier racine du dépôt :
 
 ```powershell
 cd D:\stitch_calrepas_ai_nutrition_tracker
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase db push
+npx supabase db push --remote
 ```
 
-Ou ouvre SQL Editor dans le tableau de bord Supabase et exécute dans l'ordre les fichiers de `supabase/migrations/`.
+La commande doit afficher le projet cible et les migrations avant de les appliquer. Vérifie le nom du projet affiché avant de confirmer.
 
-Le schéma crée les tables profils, repas, ingrédients, aliments, recettes, favoris, hydratation, poids, utilisation IA et abonnements. Les règles RLS limitent les enregistrements à l'utilisateur connecté. Le bucket `meal-photos` est privé.
+Alternative : ouvre le SQL Editor du tableau de bord et exécute, dans l'ordre, les fichiers de `supabase/migrations/`.
 
-Vérifie aussi que le schéma `public` est exposé dans les paramètres Data API de Supabase.
+Le schéma crée les profils, repas, ingrédients, aliments, recettes, favoris, historiques d'hydratation et de poids, journaux d'utilisation IA et abonnements. Les tables privées ont des règles RLS qui limitent les lignes à l'utilisateur connecté. Le bucket `meal-photos` est privé et ses chemins sont isolés par identifiant utilisateur.
 
-## 4. Configurer les secrets serveur
+Vérifie que le schéma `public` est exposé dans les paramètres Data API du projet.
 
-Définis les secrets dans Supabase, jamais dans Vite :
+## 4. Configurer Gemini comme secret serveur
+
+Dans Supabase Dashboard → Edge Function Secrets, ajoute :
+
+| Nom | Valeur |
+|---|---|
+| `GEMINI_API_KEY` | ta clé Google AI Studio / Gemini API |
+| `GEMINI_MODEL` | `gemini-3.8-flash` |
+| `FREE_DAILY_AI_LIMIT` | `10` (facultatif ; valeur par défaut : 10) |
+| `PREMIUM_DAILY_AI_LIMIT` | `100` (facultatif ; valeur par défaut : 100) |
+
+Tu peux également définir les secrets avec le CLI :
 
 ```powershell
-npx supabase secrets set GEMINI_API_KEY=YOUR_GEMINI_API_KEY GEMINI_MODEL=gemini-3.8-flash
+npx supabase secrets set GEMINI_API_KEY=YOUR_GEMINI_API_KEY GEMINI_MODEL=gemini-3.8-flash FREE_DAILY_AI_LIMIT=10 PREMIUM_DAILY_AI_LIMIT=100
 ```
 
-Le modèle par défaut est `gemini-3.8-flash` : Google indique qu'il accepte les images et le texte, et prend en charge GenerateContent ainsi que la sortie structurée. Le modèle `gemini-2.5-flash` indiqué dans l'ancien exemple a été retiré de l'offre Gemini Platform le 20 octobre 2026.
+Ne partage pas cette clé dans GitHub, dans `.env.local` ou dans la conversation. La fonction serveur lit la clé avec `Deno.env.get`; elle ne l'envoie jamais au navigateur.
 
-Supabase fournit les variables de service aux Edge Functions. Ne copie jamais `SUPABASE_SERVICE_ROLE_KEY` dans l'application.
+Le modèle configuré est `gemini-3.8-flash`. Google documente la prise en charge des images, du texte, de `GenerateContent` et des réponses structurées. Le modèle `gemini-2.5-flash` indiqué dans l'ancien exemple a été retiré de Gemini Platform le 20 octobre 2026.
 
-## 5. Déployer les Edge Functions
+## 5. Déployer les fonctions serveur
+
+Depuis le dossier racine :
 
 ```powershell
 npx supabase functions deploy analyze-meal
 npx supabase functions deploy delete-account
 ```
 
-Les deux fonctions exigent un JWT valide. `analyze-meal` vérifie le compte, contrôle le quota, appelle Gemini côté serveur et valide le résultat. `delete-account` supprime les données et les photos associées au compte.
+Les deux fonctions exigent une session valide. `analyze-meal` vérifie l'utilisateur, applique le quota journalier, appelle Gemini côté serveur et valide le résultat structuré. `delete-account` supprime le compte Supabase Auth et ses photos ; les autres données sont supprimées par les relations en cascade.
 
-## 6. Authentification
+La limite gratuite est de 10 analyses réussies par jour par défaut. La limite premium est de 100 par jour si un abonnement actif existe dans la table `subscriptions`. L'intégration RevenueCat qui doit alimenter cette table n'est pas encore terminée.
+
+## 6. Activer l'authentification
 
 Dans Supabase Dashboard → Authentication :
 
 - Active Email/Password.
-- Configure les URLs de redirection autorisées, dont `http://localhost:5173/**` et l'URL de production.
-- Pour le bouton Google, active le fournisseur Google et renseigne les identifiants OAuth fournis par Google Cloud. Configure également le callback Supabase dans Google Cloud.
-- Selon ton choix de sécurité, garde la confirmation d'adresse e-mail activée. L'application affiche alors un message demandant de confirmer l'adresse avant la première connexion.
+- Dans URL Configuration, ajoute `http://localhost:5173/**` comme URL de redirection locale.
+- Pour les tests depuis ton téléphone, ajoute aussi l'URL LAN exacte de ton PC, par exemple `http://192.168.0.145:5173/**`, si tu utilises toujours cette adresse.
+- Pour Google, active le fournisseur Google, renseigne les identifiants OAuth de Google Cloud et ajoute comme URI de redirection OAuth le callback Supabase affiché dans le tableau de bord : `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`.
+- Laisse de préférence la confirmation d'adresse e-mail activée. Après inscription, l'application demande à l'utilisateur de confirmer son e-mail avant de se connecter.
 
-## 7. Vérification end-to-end
+## 7. Vérification de bout en bout
 
-Après configuration et déploiement, vérifie dans cet ordre :
+Après les migrations, secrets et déploiements :
 
-1. Créer un nouveau compte avec un profil masculin et des valeurs de test distinctes (par exemple 72 kg actuels et 77 kg cibles).
-2. Confirmer l'e-mail si la confirmation est activée, puis se connecter.
-3. Recharger la page et vérifier que le sexe, la taille, l'âge et les deux poids sont identiques.
-4. Ajouter une pesée et une quantité d'eau, recharger et vérifier leur persistance.
-5. Enregistrer un repas avec ingrédients et une photo, recharger et vérifier l'affichage de la photo et des données.
-6. Modifier puis supprimer un repas et un aliment.
-7. Tester une photo et une description de repas ; vérifier la réponse de Gemini et l'événement dans `ai_usage`.
-8. Créer un second compte et vérifier qu'il ne peut lire ni modifier les données du premier.
-9. Tester le changement de mot de passe via l'e-mail de récupération.
-10. Tester la suppression du compte et vérifier que les lignes et photos associées disparaissent.
+1. Crée un nouveau compte et utilise un profil masculin avec des valeurs de test distinctes (par exemple 72 kg actuels et 77 kg cibles).
+2. Confirme l'adresse e-mail si cette option est activée, puis connecte-toi.
+3. Recharge l'application et vérifie le sexe, l'âge, la taille, les deux poids et les objectifs.
+4. Ajoute une pesée et de l'eau ; recharge et vérifie que les valeurs sont toujours là.
+5. Prends une photo ou sélectionne une image ; vérifie le résultat Gemini, corrige les ingrédients puis enregistre le repas.
+6. Recharge et vérifie que le repas, les ingrédients et la photo sont toujours présents.
+7. Modifie puis supprime un repas et un aliment.
+8. Teste une description de repas et la dictée vocale.
+9. Essaie un code-barres présent dans Open Food Facts. La caméra en direct nécessite HTTPS et un navigateur qui prend en charge BarcodeDetector ; la saisie manuelle du code reste disponible.
+10. Crée un deuxième compte et vérifie qu'il ne peut pas lire ou modifier les données du premier.
+11. Teste la récupération du mot de passe par e-mail.
+12. Teste la suppression du compte et vérifie la disparition de ses lignes et photos.
 
-## Validation déjà obtenue
+## Validation automatique obtenue
 
-GitHub Actions a exécuté avec succès `npm ci`, `npm run build` et `npx vitest run` sur le code de cette branche le 17 décembre 2026 (run 50074024090). Cela valide l'installation, la compilation TypeScript/Vite et les tests unitaires existants. Le workflow vérifie également les types des deux Supabase Edge Functions avec Deno (après le commit qui introduit cette étape). Cela ne valide pas les appels réseau réels, la configuration Supabase, Gemini, ni le fonctionnement Android.
+GitHub Actions run **50075065625** sur le commit `7248406` a réussi le 17 décembre 2026 :
 
-## Fonctions qui restent à intégrer ou à valider
+- `npm ci`
+- `npm run build`
+- `npx vitest run` — 5 tests unitaires existants
+- `deno check --no-lock` sur `analyze-meal` et `delete-account`
 
-- Le lecteur de code-barres / Open Food Facts n'est pas encore câblé ; l'écran est encore un placeholder.
-- Les achats intégrés et les webhooks RevenueCat ne sont pas encore implémentés ; l'écran abonnement reste informatif.
-- La capture photo utilise le sélecteur de capture du navigateur mobile. Le flux caméra Capacitor natif, le contrôle réel du flash et les permissions Android natives ne sont pas encore intégrés.
-- La dictée utilise Web Speech du navigateur/appareil. La langue est sélectionnée à partir de la langue du navigateur (arabe ou français), mais la précision et la disponibilité doivent être testées sur ton téléphone.
-- Les flows d'authentification, SQL, Edge Functions, build et Android doivent être testés dans le projet Supabase réel et sur appareil. Les commits de cette branche ne constituent pas une preuve de déploiement.
+Cela valide l'installation reproductible, la compilation frontend, les tests unitaires existants et les types Deno. Cela ne simule pas un compte Supabase réel et ne prouve pas les appels réseau externes, l'upload Storage, Gemini ou les permissions Android.
 
+## Limites restantes
+
+- Les achats intégrés et webhooks RevenueCat / Google Play ne sont pas encore implémentés ; l'écran abonnement reste informatif.
+- Le flash matériel et la caméra native Capacitor ne sont pas intégrés. La capture photo utilise le sélecteur appareil photo / galerie du navigateur mobile.
+- Le scanner de code-barres utilise BarcodeDetector lorsque le navigateur le prend en charge et une saisie manuelle en secours. La lecture par caméra nécessite HTTPS ; depuis l'URL LAN HTTP du développement, utilise la saisie manuelle.
+- La dictée repose sur Web Speech fourni par le navigateur / appareil. La qualité et les langues disponibles dépendent du téléphone ; teste-la en conditions réelles.
+- Les estimations de portions et de nutrition par image restent approximatives : une image seule ne permet pas de mesurer exactement le poids des aliments.
+
+Aucune intégration externe ne doit être considérée comme validée avant son test dans le vrai projet Supabase et sur le vrai appareil Android.

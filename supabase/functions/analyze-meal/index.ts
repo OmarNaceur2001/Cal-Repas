@@ -110,31 +110,28 @@ Deno.serve(async (request) => {
     (!subscription.current_period_end || new Date(subscription.current_period_end).getTime() > Date.now()),
   );
 
-  if (premium) {
-    const limitValue = Number(Deno.env.get('PREMIUM_DAILY_AI_LIMIT') || '100');
-    const dailyLimit = Number.isFinite(limitValue) && limitValue > 0 ? Math.floor(limitValue) : 100;
-    const startOfDay = new Date();
-    startOfDay.setUTCHours(0, 0, 0, 0);
-    const { count, error } = await admin
-      .from('ai_usage')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userData.user.id)
-      .eq('success', true)
-      .gte('created_at', startOfDay.toISOString());
-    if (error) return json({ error: 'Unable to verify AI usage.' }, 500);
-    if ((count ?? 0) >= dailyLimit) {
-      return json({ code: 'AI_QUOTA_EXHAUSTED', error: 'Daily AI analysis limit reached.' }, 429);
-    }
-  } else {
-    const { count, error } = await admin
-      .from('ai_usage')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userData.user.id)
-      .eq('success', true);
-    if (error) return json({ error: 'Unable to verify AI usage.' }, 500);
-    if ((count ?? 0) >= 5) {
-      return json({ code: 'AI_QUOTA_EXHAUSTED', error: 'Free AI analysis limit reached.' }, 402);
-    }
+  const startOfDay = new Date();
+  startOfDay.setUTCHours(0, 0, 0, 0);
+  const configuredLimit = Number(
+    Deno.env.get(premium ? 'PREMIUM_DAILY_AI_LIMIT' : 'FREE_DAILY_AI_LIMIT') ||
+    (premium ? '100' : '10'),
+  );
+  const dailyLimit = Number.isFinite(configuredLimit) && configuredLimit > 0
+    ? Math.floor(configuredLimit)
+    : premium ? 100 : 10;
+
+  const { count, error: usageReadError } = await admin
+    .from('ai_usage')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userData.user.id)
+    .eq('success', true)
+    .gte('created_at', startOfDay.toISOString());
+  if (usageReadError) return json({ error: 'Unable to verify AI usage.' }, 500);
+  if ((count ?? 0) >= dailyLimit) {
+    return json({
+      code: 'AI_QUOTA_EXHAUSTED',
+      error: `Daily AI analysis limit (${dailyLimit}) reached.`,
+    }, 429);
   }
 
   const prompt = [
