@@ -41,5 +41,5 @@ jobs:
           deno-version: v2.x
           cache: true
       - name: Type-check Supabase Edge Functions
-        working-directory: ..
+        working-directory: .
         run: deno check --no-lock supabase/functions/analyze-meal/index.ts supabase/functions/delete-account/index.ts
