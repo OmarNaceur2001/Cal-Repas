@@ -3,20 +3,76 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/AppStateContext';
+import { getSupabaseClient } from '../lib/supabase';
+import type { MealType } from '../types/calrepas';
 
 export function AnalysingScreen() {
   const navigate = useNavigate();
-  const { pendingScanPhoto } = useAppState();
+  const { pendingScanPhoto, setDraftScanMeal } = useAppState();
   const [status, setStatus] = useState<'loading' | 'network_error'>('loading');
+  const [message, setMessage] = useState(''); 
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (status !== 'loading') return;
-    // Phase 1: AI Edge Function is integrated in Phase 3; show timeout/offline fallback after brief scan animation
-    const timer = window.setTimeout(() => {
-      setStatus('network_error');
-    }, 1500);
-    return () => window.clearTimeout(timer);
-  }, [status]);
+    let cancelled = false;
+    const analyse = async () => {
+      setStatus('loading');
+      setMessage('');
+      if (!pendingScanPhoto) {
+        setMessage('Aucune photo reçue. Reprends une photo ou choisis-la dans ta galerie.');
+        setStatus('network_error');
+        return;
+      }
+      try {
+        const { data, error } = await getSupabaseClient().functions.invoke('analyze-meal', {
+          body: { imageDataUrl: pendingScanPhoto, purpose: 'photo' },
+        });
+        if (error) throw error;
+        if (!data || typeof data !== 'object') throw new Error('Réponse IA invalide.');
+        const result = data as {
+          is_food?: boolean;
+          meal_name?: string;
+          meal_type?: string;
+          items?: Array<{ name: string; grams: number; per_100g: { kcal: number; protein: number; carbs: number; fat: number } }>;
+          error?: string;
+        };
+        if (result.error) throw new Error(result.error);
+        if (!result.is_food) {
+          if (!cancelled) navigate('/erreur-scan', { replace: true });
+          return;
+        }
+        if (!result.meal_name || !Array.isArray(result.items) || result.items.length === 0) {
+          throw new Error('Gemini n’a pas identifié suffisamment d’ingrédients. Essaie une photo plus claire.');
+        }
+        if (cancelled) return;
+        setDraftScanMeal({
+          name: result.meal_name,
+          mealType: (result.meal_type || 'lunch') as MealType,
+          portions: 1,
+          photoUrl: pendingScanPhoto,
+          source: 'photo',
+          items: result.items.map((item) => ({
+            id: crypto.randomUUID(),
+            name: item.name,
+            grams: item.grams,
+            per100g: {
+              kcal: item.per_100g.kcal,
+              protein: item.per_100g.protein,
+              carbs: item.per_100g.carbs,
+              fat: item.per_100g.fat,
+            },
+          })),
+        });
+        navigate('/resultat', { replace: true });
+      } catch (error) {
+        if (cancelled) return;
+        setMessage(error instanceof Error ? error.message : 'Le service IA est indisponible. Réessaie.');
+        setStatus('network_error');
+      }
+    };
+    void analyse();
+    return () => { cancelled = true; };
+  }, [pendingScanPhoto, attempt, navigate, setDraftScanMeal]);
 
   return (
     <MobileShell className="bg-[#111214] text-white justify-between relative overflow-hidden">
@@ -78,12 +134,12 @@ export function AnalysingScreen() {
             </div>
             <h1 className="text-headline-sm text-ink">Analyse IA indisponible pour le moment</h1>
             <p className="text-body-md text-ink-muted">
-              Le service d&apos;analyse IA sera connecté en Phase 3. Tu peux réessayer ou décrire ton repas manuellement.
+              {message || 'Le service d’analyse IA est indisponible. Vérifie ta connexion et réessaie.'}
             </p>
             <div className="w-full flex flex-col gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setStatus('loading')}
+                onClick={() => setAttempt((value) => value + 1)}
                 className="w-full min-h-[48px] px-6 rounded-full bg-primary text-on-primary inline-flex items-center justify-center gap-2 text-label-lg"
               >
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />

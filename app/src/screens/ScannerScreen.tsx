@@ -13,14 +13,17 @@ import { useNavigate } from 'react-router';
 import { AiConsentModal } from '../components/AiConsentModal';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/AppStateContext';
+import { compressImageFile } from '../lib/image';
 
 export function ScannerScreen() {
   const navigate = useNavigate();
   const { state, acceptAiConsent, setPendingScanPhoto } = useAppState();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const [flashOn, setFlashOn] = useState(false);
   const [cameraDenied, setCameraDenied] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
@@ -42,24 +45,22 @@ export function ScannerScreen() {
   };
 
   const handleShutter = () => {
-    runWithConsent(() => {
-      setPendingScanPhoto(null);
-      navigate('/analyse');
-    });
+    setFileError(null);
+    runWithConsent(() => cameraInputRef.current?.click());
   };
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : null;
-      runWithConsent(() => {
-        setPendingScanPhoto(dataUrl);
-        navigate('/analyse');
-      });
-    };
-    reader.readAsDataURL(file);
+    setFileError(null);
+    try {
+      const dataUrl = await compressImageFile(file);
+      setPendingScanPhoto(dataUrl);
+      navigate('/analyse');
+    } catch (error) {
+      setFileError(error instanceof Error ? error.message : 'Impossible de lire cette photo.');
+    }
   };
 
   return (
@@ -67,7 +68,15 @@ export function ScannerScreen() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        capture="environment"
         className="hidden"
         onChange={handleFileChange}
       />
@@ -92,7 +101,8 @@ export function ScannerScreen() {
 
         <button
           type="button"
-          onClick={() => setFlashOn((v) => !v)}
+          disabled
+          onClick={() => setFlashOn(false)}
           aria-label={flashOn ? 'Désactiver le flash' : 'Activer le flash'}
           className="w-[44px] h-[44px] rounded-full bg-black/50 text-white flex items-center justify-center border border-white/20"
         >
@@ -125,7 +135,7 @@ export function ScannerScreen() {
               </button>
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => runWithConsent(() => fileInputRef.current?.click())}
                 className="w-full min-h-[44px] rounded-full border border-outline-variant text-ink text-label-lg"
               >
                 Choisir depuis la galerie
@@ -149,6 +159,7 @@ export function ScannerScreen() {
 
       {/* Bottom mode selector & shutter */}
       <footer className="relative z-10 flex flex-col items-center gap-6 px-5 pb-8">
+        {fileError && <p role="alert" className="w-full rounded-lg bg-white text-red-700 px-4 py-2 text-label-md">{fileError}</p>}
         <div className="grid grid-cols-4 gap-1 w-full p-1 rounded-card bg-black/60 border border-white/15">
           <button
             type="button"
@@ -169,7 +180,7 @@ export function ScannerScreen() {
 
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => runWithConsent(() => fileInputRef.current?.click())}
             className="min-h-[48px] px-1 py-1.5 rounded-lg text-white hover:bg-white/10 flex flex-col items-center justify-center gap-0.5"
           >
             <ImageIcon className="w-[18px] h-[18px]" aria-hidden="true" />

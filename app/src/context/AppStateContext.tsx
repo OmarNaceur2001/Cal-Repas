@@ -240,12 +240,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const client = getSupabaseClient();
       const profile = await loadOrCreateProfile(client, user, stateRef.current.onboardingDraft);
       const previousUserId = localStorage.getItem(ACTIVE_USER_KEY);
-      if (previousUserId && previousUserId !== user.id) {
-        // Local demo data is not attributable to the new account. Clear it rather than leak it.
+      if (previousUserId !== user.id) {
+        // Local demo data is not attributable to the new account. Clear it rather than leak it,
+        // while retaining the onboarding draft needed to complete a new account profile.
         setState({
           ...EMPTY_STATE,
           isAuthenticated: true,
           profile,
+          onboardingDraft: stateRef.current.onboardingDraft,
+          aiConsentAccepted: stateRef.current.aiConsentAccepted,
         });
       } else {
         setState((prev) => ({
