@@ -21,6 +21,8 @@ export function HydrationScreen() {
   const [waterMl, setWaterMl] = useState<number>(state.waterLogs[todayKey] ?? 0);
   const [history, setHistory] = useState<number[]>([]);
   const [customMl, setCustomMl] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const addWater = (amount: number) => {
     if (amount <= 0) return;
@@ -43,9 +45,18 @@ export function HydrationScreen() {
     setCustomMl('');
   };
 
-  const handleSave = () => {
-    saveWaterForDate(todayKey, waterMl);
-    navigate(-1);
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await saveWaterForDate(todayKey, waterMl);
+      navigate(-1);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Impossible d’enregistrer ton hydratation.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const circumference = 414.69;
@@ -158,12 +169,14 @@ export function HydrationScreen() {
       </div>
 
       <footer className="pt-6 pb-2">
+        {saveError && <p role="alert" className="mb-3 text-label-md text-error">{saveError}</p>}
         <button
           type="button"
+          disabled={saving}
           onClick={handleSave}
           className="w-full min-h-[52px] px-6 rounded-full bg-primary text-on-primary text-label-lg hover:opacity-90"
         >
-          Enregistrer l&apos;hydratation
+          {saving ? 'Enregistrement…' : 'Enregistrer l’hydratation'}
         </button>
       </footer>
     </MobileShell>

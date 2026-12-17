@@ -30,6 +30,8 @@ export function FoodsScreen() {
   const [selected, setSelected] = useState<{ kind: 'food'; item: FoodItem } | { kind: 'meal'; item: Meal } | null>(null);
   const [mealType, setMealType] = useState<MealType>('lunch');
   const [portions, setPortions] = useState('1');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [savingJournal, setSavingJournal] = useState(false);
 
   const filteredFoods = useMemo(() => state.foods.filter((food) => food.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))), [state.foods, search]);
   const filteredMeals = useMemo(() => state.meals.filter((meal) => meal.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))), [state.meals, search]);
@@ -50,6 +52,7 @@ export function FoodsScreen() {
         <div className="p-1 rounded-full bg-surface-low grid grid-cols-3 gap-1">
           {([{ id: 'favorites', label: 'Favoris' }, { id: 'recent', label: 'Récents' }, { id: 'mine', label: 'Mes aliments' }] as const).map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`min-h-10 rounded-full text-label-md ${tab === item.id ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'}`}>{item.label}</button>)}
         </div>
+        {actionError && <p role="alert" className="text-label-md text-error">{actionError}</p>}
         {foods.length === 0 && meals.length === 0 ? (
           <section className={cardClass + ' py-10 text-center flex flex-col items-center gap-2'}>
             <Utensils className="w-9 h-9 text-ink-muted" />
@@ -62,13 +65,13 @@ export function FoodsScreen() {
             {foods.map((food) => <article key={food.id} className={cardClass + ' flex items-center gap-3'}>
               <div className="w-12 h-12 rounded-xl bg-surface-low flex items-center justify-center overflow-hidden shrink-0">{food.photoUrl ? <img src={food.photoUrl} alt="" className="w-full h-full object-cover" /> : <Utensils className="w-5 h-5 text-ink-muted" />}</div>
               <button type="button" onClick={() => { setSelected({ kind: 'food', item: food }); setPortions('1'); }} className="min-w-0 flex-1 text-left"><p className="text-title-md text-ink truncate">{food.name}</p><p className="text-label-md text-ink-muted">{food.isRecipe ? 'Recette' : 'Aliment'} · {formatNumberFr(food.kcal)} kcal / portion</p></button>
-              <button type="button" onClick={() => toggleFoodFavorite(food.id)} aria-label="Retirer des favoris" className="p-2 text-macro-protein"><Heart className="w-5 h-5" fill={food.isFavorite ? 'currentColor' : 'none'} /></button>
+              <button type="button" onClick={() => void toggleFoodFavorite(food.id).catch((error) => setActionError(error instanceof Error ? error.message : 'Impossible de modifier le favori.'))} aria-label="Retirer des favoris" className="p-2 text-macro-protein"><Heart className="w-5 h-5" fill={food.isFavorite ? 'currentColor' : 'none'} /></button>
               {tab === 'mine' && <button type="button" onClick={() => navigate(`/aliments/nouveau?id=${encodeURIComponent(food.id)}`)} className="p-2 text-ink-muted" aria-label="Modifier"><SlidersHorizontal className="w-5 h-5" /></button>}
             </article>)}
             {meals.map((meal) => { const total = computeMealTotals(meal.items, meal.portions); return <article key={meal.id} className={cardClass + ' flex items-center gap-3'}>
               <div className="w-12 h-12 rounded-xl bg-surface-low flex items-center justify-center overflow-hidden shrink-0">{meal.photoUrl ? <img src={meal.photoUrl} alt="" className="w-full h-full object-cover" /> : <Utensils className="w-5 h-5 text-ink-muted" />}</div>
               <button type="button" onClick={() => navigate(`/repas/${meal.id}`)} className="min-w-0 flex-1 text-left"><p className="text-title-md text-ink truncate">{meal.name}</p><p className="text-label-md text-ink-muted">{formatShortFrenchDate(meal.date)} · {formatNumberFr(total.kcal)} kcal</p></button>
-              {tab === 'favorites' && <button type="button" onClick={() => toggleMealFavorite(meal.id)} aria-label="Retirer des favoris" className="p-2 text-macro-protein"><Heart className="w-5 h-5" fill="currentColor" /></button>}
+              {tab === 'favorites' && <button type="button" onClick={() => void toggleMealFavorite(meal.id).catch((error) => setActionError(error instanceof Error ? error.message : 'Impossible de modifier le favori.'))} aria-label="Retirer des favoris" className="p-2 text-macro-protein"><Heart className="w-5 h-5" fill="currentColor" /></button>}
             </article>; })}
           </div>
         )}
@@ -79,16 +82,31 @@ export function FoodsScreen() {
           <p className="text-title-md text-ink">{selected.item.name}</p>
           {selected.kind === 'food' && <label className="flex flex-col gap-1"><span className="text-label-md text-ink">Nombre de portions</span><input type="number" min="0.25" max="20" step="0.25" value={portions} onChange={(e) => setPortions(e.target.value)} className={fieldClass} /></label>}
           <label className="flex flex-col gap-1"><span className="text-label-md text-ink">Type de repas</span><select value={mealType} onChange={(e) => setMealType(e.target.value as MealType)} className={fieldClass}>{mealTypes.map((type) => <option key={type} value={type}>{MEAL_TYPE_LABELS[type]}</option>)}</select></label>
-          <button type="button" onClick={() => {
+          <button type="button" disabled={savingJournal} onClick={async () => {
+            if (savingJournal) return;
             if (selected.kind === 'food') {
               const count = Number(portions);
-              if (!Number.isFinite(count) || count <= 0 || count > 20) return;
-              logFoodToJournal(selected.item, count, mealType);
-            } else {
-              saveDraftMealToJournal({ name: selected.item.name, mealType, portions: selected.item.portions, photoUrl: selected.item.photoUrl, items: selected.item.items, source: 'food', isFavorite: selected.item.isFavorite });
+              if (!Number.isFinite(count) || count <= 0 || count > 20) {
+                setActionError('Indique un nombre de portions valide.');
+                return;
+              }
             }
-            setSelected(null);
-          }} className="w-full min-h-12 rounded-full bg-primary text-on-primary text-label-lg">Ajouter au journal</button>
+            setSavingJournal(true);
+            setActionError(null);
+            try {
+              if (selected.kind === 'food') {
+                const count = Number(portions);
+                await logFoodToJournal(selected.item, count, mealType);
+              } else {
+                await saveDraftMealToJournal({ name: selected.item.name, mealType, portions: selected.item.portions, photoUrl: selected.item.photoUrl, items: selected.item.items, source: 'food', isFavorite: selected.item.isFavorite });
+              }
+              setSelected(null);
+            } catch (error) {
+              setActionError(error instanceof Error ? error.message : 'Impossible d’ajouter ce repas.');
+            } finally {
+              setSavingJournal(false);
+            }
+          }} className="w-full min-h-12 rounded-full bg-primary text-on-primary text-label-lg">{savingJournal ? 'Enregistrement…' : 'Ajouter au journal'}</button>
           <button type="button" onClick={() => setSelected(null)} className="w-full min-h-12 rounded-full bg-surface-low text-ink">Annuler</button>
         </div>
       </div>}
@@ -117,6 +135,7 @@ export function FoodEditorScreen() {
   const [ingredientProtein, setIngredientProtein] = useState('');
   const [ingredientFat, setIngredientFat] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const recipeTotals = computeMealTotals(ingredients);
@@ -126,15 +145,23 @@ export function FoodEditorScreen() {
     setIngredients((prev) => [...prev, { id: crypto.randomUUID(), name: ingredientName.trim(), grams: Number(ingredientGrams), per100g: { kcal: Number(ingredientKcal), carbs: Number(ingredientCarbs), protein: Number(ingredientProtein), fat: Number(ingredientFat) } }]);
     setIngredientName(''); setIngredientGrams('100'); setIngredientKcal(''); setIngredientCarbs(''); setIngredientProtein(''); setIngredientFat(''); setError('');
   };
-  const handleSave = (e: FormEvent) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     const grams = Number(servingGrams);
     if (!name.trim() || !validNumber(servingGrams) || grams <= 0) { setError('Indique un nom et une portion valide.'); return; }
     if (isRecipe && ingredients.length === 0) { setError('Ajoute au moins un ingrédient à la recette.'); return; }
     if (!isRecipe && ![kcal, carbs, protein, fat].every(validNumber)) { setError('Renseigne les calories et les trois macronutriments.'); return; }
     const totals = isRecipe ? recipeTotals : { kcal: Number(kcal), carbs: Number(carbs), protein: Number(protein), fat: Number(fat) };
-    saveFood({ ...(existing ? { id: existing.id, isFavorite: existing.isFavorite } : {}), name: name.trim(), isRecipe, servingLabel: servingLabel.trim() || `${grams} g`, servingGrams: grams, kcal: totals.kcal, carbsG: totals.carbs, proteinG: totals.protein, fatG: totals.fat, ...(isRecipe ? { ingredients } : {}) });
-    navigate('/aliments', { replace: true });
+    setSaving(true);
+    setError('');
+    try {
+      await saveFood({ ...(existing ? { id: existing.id, isFavorite: existing.isFavorite } : {}), name: name.trim(), isRecipe, servingLabel: servingLabel.trim() || `${grams} g`, servingGrams: grams, kcal: totals.kcal, carbsG: totals.carbs, proteinG: totals.protein, fatG: totals.fat, ...(isRecipe ? { ingredients } : {}) });
+      navigate('/aliments', { replace: true });
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer cet aliment.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return <MobileShell className="px-5 py-6 gap-4">
@@ -146,10 +173,10 @@ export function FoodEditorScreen() {
       <label className="flex flex-col gap-1"><span className="text-label-md text-ink">Poids de la portion (g)</span><input type="number" min="1" step="1" value={servingGrams} onChange={(e) => setServingGrams(e.target.value)} className={fieldClass} /></label>
       {!isRecipe ? <section className={cardClass + ' flex flex-col gap-3'}><h2 className="text-title-lg text-ink">Valeurs nutritionnelles par portion</h2>{[{ label: 'Calories (kcal)', value: kcal, set: setKcal }, { label: 'Glucides (g)', value: carbs, set: setCarbs }, { label: 'Protéines (g)', value: protein, set: setProtein }, { label: 'Lipides (g)', value: fat, set: setFat }].map((item) => <label key={item.label} className="flex items-center justify-between gap-3"><span className="text-body-md text-ink">{item.label}</span><input type="number" min="0" step="0.1" value={item.value} onChange={(e) => item.set(e.target.value)} className={fieldClass + ' max-w-[130px] text-right'} /></label>)}</section> : <section className="flex flex-col gap-3"><article className={cardClass}><h2 className="text-title-lg text-ink">Total de la recette</h2><p className="text-headline-md text-ink mt-1">{formatNumberFr(recipeTotals.kcal)} kcal</p><p className="text-label-md text-ink-muted">G {recipeTotals.carbs} g · P {recipeTotals.protein} g · L {recipeTotals.fat} g</p></article><div className={cardClass + ' flex flex-col gap-2'}><h2 className="text-title-lg text-ink">Ingrédients</h2>{ingredients.map((item) => <div key={item.id} className="flex items-center justify-between border-b border-outline-variant py-2"><div><p className="text-title-md text-ink">{item.name}</p><p className="text-label-md text-ink-muted">{item.grams} g</p></div><button type="button" onClick={() => setIngredients((prev) => prev.filter((x) => x.id !== item.id))} aria-label="Supprimer l'ingrédient" className="p-2 text-error"><Trash2 className="w-4 h-4" /></button></div>)}{ingredients.length === 0 && <p className="text-body-md text-ink-muted">Aucun ingrédient ajouté.</p>}</div><div className={cardClass + ' flex flex-col gap-2'}><h3 className="text-title-md text-ink">Ajouter un ingrédient</h3><input value={ingredientName} onChange={(e) => setIngredientName(e.target.value)} placeholder="Nom de l'ingrédient" className={fieldClass} /><div className="grid grid-cols-2 gap-2">{[{ label: 'Grammes', value: ingredientGrams, set: setIngredientGrams }, { label: 'kcal / 100 g', value: ingredientKcal, set: setIngredientKcal }, { label: 'Glucides / 100 g', value: ingredientCarbs, set: setIngredientCarbs }, { label: 'Protéines / 100 g', value: ingredientProtein, set: setIngredientProtein }, { label: 'Lipides / 100 g', value: ingredientFat, set: setIngredientFat }].map((item) => <label key={item.label} className="text-label-md text-ink-muted">{item.label}<input type="number" min="0" step="0.1" value={item.value} onChange={(e) => item.set(e.target.value)} className={fieldClass + ' mt-1'} /></label>)}</div><button type="button" onClick={addIngredient} className="min-h-11 rounded-full bg-surface-low text-ink text-label-lg"><Plus className="w-4 h-4 inline mr-1" />Ajouter</button></div></section>}
       {error && <p role="alert" className="text-label-md text-error">{error}</p>}
-      <button type="submit" className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg">Enregistrer {isRecipe ? 'la recette' : "l'aliment"}</button>
+      <button type="submit" disabled={saving} className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg">{saving ? 'Enregistrement…' : `Enregistrer ${isRecipe ? 'la recette' : "l'aliment"}`}</button>
     </form>
     {existing && <PageButton danger onClick={() => setConfirmDelete(true)}><Trash2 className="w-4 h-4" />Supprimer</PageButton>}
-    <ConfirmModal open={confirmDelete} danger title="Supprimer cet aliment ?" description="Cette action supprimera cet élément de ta bibliothèque locale." confirmLabel="Supprimer" onConfirm={() => { deleteFood(existing!.id); navigate('/aliments', { replace: true }); }} onCancel={() => setConfirmDelete(false)} />
+    <ConfirmModal open={confirmDelete} danger title="Supprimer cet aliment ?" description="Cette action supprimera cet élément de ta bibliothèque." confirmLabel="Supprimer" onConfirm={async () => { try { await deleteFood(existing!.id); navigate('/aliments', { replace: true }); } catch (deleteError) { setError(deleteError instanceof Error ? deleteError.message : 'Impossible de supprimer cet aliment.'); setConfirmDelete(false); } }} onCancel={() => setConfirmDelete(false)} />
   </MobileShell>;
 }
 

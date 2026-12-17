@@ -32,6 +32,7 @@ export function MealResultScreen() {
   const [ingProt100, setIngProt100] = useState('');
   const [ingFat100, setIngFat100] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const meal = draftScanMeal ?? {
     name: 'Nouveau repas',
@@ -88,12 +89,19 @@ export function MealResultScreen() {
     setAddIngredientOpen(false);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (saving || meal.items.length === 0) return;
     setSaving(true);
-    saveDraftMealToJournal(meal);
-    setDraftScanMeal(null);
-    navigate('/accueil', { replace: true });
+    setSaveError(null);
+    try {
+      await saveDraftMealToJournal(meal);
+      setDraftScanMeal(null);
+      navigate('/accueil', { replace: true });
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Impossible d’enregistrer ce repas.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -402,6 +410,8 @@ export function MealResultScreen() {
         <p className="text-label-sm text-ink-muted text-center">
           Valeurs nutritionnelles estimées à titre indicatif, ne remplace pas un avis médical.
         </p>
+
+        {saveError && <p role="alert" className="text-label-md text-error">{saveError}</p>}
 
         {/* Action buttons */}
         <div className="grid grid-cols-2 gap-2 pt-1">

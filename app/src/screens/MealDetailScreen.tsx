@@ -15,6 +15,8 @@ export function MealDetailScreen() {
   const meal = state.meals.find((m) => m.id === id);
   const [editing, setEditing] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   if (!meal) {
     return (
@@ -53,9 +55,18 @@ export function MealDetailScreen() {
 
   const totals = computeMealTotals(meal.items, meal.portions);
 
+  const persistMeal = async (updated: typeof meal) => {
+    setActionError(null);
+    try {
+      await updateMeal(updated);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Impossible de modifier ce repas.');
+    }
+  };
+
   const handleGramsChange = (itemId: string, val: string) => {
     const grams = Math.max(0, Number(val) || 0);
-    updateMeal({
+    void persistMeal({
       ...meal,
       items: meal.items.map((it) => (it.id === itemId ? { ...it, grams } : it)),
     });
@@ -63,18 +74,28 @@ export function MealDetailScreen() {
 
   const handlePortionChange = (delta: number) => {
     const next = Math.max(0.5, Math.min(10, Math.round((meal.portions + delta) * 2) / 2));
-    updateMeal({ ...meal, portions: next });
+    void persistMeal({ ...meal, portions: next });
   };
 
-  const handleConfirmDelete = () => {
-    deleteMeal(meal.id);
-    setConfirmDeleteOpen(false);
-    navigate('/accueil', { replace: true });
+  const handleConfirmDelete = async () => {
+    if (saving) return;
+    setSaving(true);
+    setActionError(null);
+    try {
+      await deleteMeal(meal.id);
+      setConfirmDeleteOpen(false);
+      navigate('/accueil', { replace: true });
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Impossible de supprimer ce repas.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <MobileShell className="pb-8">
-      <section className="relative h-[240px] w-full overflow-hidden shrink-0 bg-surface-med flex items-center justify-center">
+      {actionError && <p role="alert" className="mx-5 mt-3 text-label-md text-error">{actionError}</p>}
+      <section className="relative h-[240px w-full overflow-hidden shrink-0 bg-surface-med flex items-center justify-center">
         {meal.photoUrl ? (
           <img src={meal.photoUrl} alt={meal.name} className="w-full h-full object-cover" />
         ) : (
@@ -95,7 +116,7 @@ export function MealDetailScreen() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => toggleMealFavorite(meal.id)}
+              onClick={() => void toggleMealFavorite(meal.id).catch((error) => setActionError(error instanceof Error ? error.message : 'Impossible de modifier le favori.'))}
               aria-label={meal.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
               className="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20"
             >
