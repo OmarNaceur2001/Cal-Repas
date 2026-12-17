@@ -17,7 +17,7 @@ export interface DraftScanMeal {
   portions: number;
   photoUrl?: string;
   items: MealItem[];
-  source: 'photo' | 'barcode' | 'describe';
+  source: 'photo' | 'barcode' | 'describe' | 'food';
   isFavorite?: boolean;
 }
 
@@ -325,7 +325,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         portions,
         photoUrl: food.photoUrl,
         items,
-        source: 'describe',
+        source: 'food',
       },
       dateKey,
     );
