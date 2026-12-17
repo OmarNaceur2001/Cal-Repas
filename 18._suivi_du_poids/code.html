@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suivi du poids — CalRepas</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#2FBF71',
+        'on-accent': '#063B1E',
+        'accent-soft': '#E8F8EF',
+        'macro-carbs': '#F59E0B',
+        'macro-carbs-soft': '#FEF3C7',
+        'macro-protein': '#EF5B5B',
+        'macro-protein-soft': '#FEE2E2',
+        'macro-fat': '#3B82F6',
+        'macro-fat-soft': '#DBEAFE',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FEE2E2',
+        'light-primary': '#111111',
+        'light-on-primary': '#FFFFFF',
+        'light-background': '#FAFAF7',
+        'light-on-background': '#111111',
+        'light-surface': '#FAFAF7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3EE',
+        'light-surface-container': '#ECECE6',
+        'light-surface-container-high': '#E2E2DA',
+        'light-on-surface': '#111111',
+        'light-on-surface-variant': '#6B7280',
+        'light-outline': '#9CA3AF',
+        'light-outline-variant': '#E5E7EB',
+        'dark-primary': '#FFFFFF',
+        'dark-on-primary': '#111111',
+        'dark-background': '#111214',
+        'dark-on-background': '#F4F4F2',
+        'dark-surface': '#111214',
+        'dark-surface-container-lowest': '#1A1C1F',
+        'dark-surface-container-low': '#22252A',
+        'dark-surface-container': '#2A2E34',
+        'dark-surface-container-high': '#333840',
+        'dark-on-surface': '#F4F4F2',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#6B7280',
+        'dark-outline-variant': '#2E3238',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '250ms',
+        'ring-progress': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ring-progress': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ring-progress': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-rounded { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <main class="min-h-[884px] w-full max-w-[390px] mx-auto bg-light-background flex flex-col justify-between px-page-margin py-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-md">
+      <header class="flex items-center justify-between pt-gutter-xs">
+        <button type="button" aria-label="Retour" class="w-[44px] h-[44px] rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant flex items-center justify-center">
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Suivi du poids</h1>
+        <div class="w-[44px]"></div>
+      </header>
+
+      <!-- Current vs Target summary -->
+      <section class="grid grid-cols-2 gap-gutter-sm">
+        <article class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-1">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Poids actuel</span>
+          <span data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface tabular-nums">64,2 kg</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-accent-soft text-on-accent w-fit tabular-nums">-1,8 kg ce mois</span>
+        </article>
+        <article class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-1">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Poids cible</span>
+          <span data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface tabular-nums">60,0 kg</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">Encore 4,2 kg</span>
+        </article>
+      </section>
+
+      <!-- Progress bar toward target -->
+      <article class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Progression vers l&#39;objectif</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface tabular-nums">30 %</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+          <div class="h-full w-[30%] rounded-full bg-accent"></div>
+        </div>
+      </article>
+
+      <!-- Line Chart Card -->
+      <section class="rounded-card bg-light-surface-container-lowest p-gutter-lg shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Évolution (30 jours)</h2>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">66,0 → 64,2 kg</span>
+        </div>
+        <svg viewBox="0 0 300 130" class="w-full h-[140px]" aria-label="Courbe d&#39;évolution du poids">
+          <defs>
+            <linearGradient id="wGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2FBF71" stop-opacity="0.25"></stop>
+              <stop offset="100%" stop-color="#2FBF71" stop-opacity="0"></stop>
+            </linearGradient>
+          </defs>
+          <!-- Target line -->
+          <line x1="0" y1="110" x2="300" y2="110" stroke="#E5E7EB" stroke-dasharray="4 4" stroke-width="1.5"></line>
+          <path d="M10,25 L68,38 L126,48 L184,62 L242,72 L290,82 L290,120 L10,120 Z" fill="url(#wGrad)"></path>
+          <path d="M10,25 L68,38 L126,48 L184,62 L242,72 L290,82" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+          <circle cx="290" cy="82" r="5" fill="#2FBF71" stroke="#FFFFFF" stroke-width="2"></circle>
+        </svg>
+        <div class="flex items-center justify-between text-light-on-surface-variant">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">16 nov.</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">1 déc.</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">16 déc.</span>
+        </div>
+      </section>
+    </div>
+
+    <footer class="pt-gutter-lg pb-gutter-sm">
+      <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg rounded-full bg-light-primary text-light-on-primary hover:opacity-90">
+        <span class="material-symbols-rounded text-[20px]" aria-hidden="true">add</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Ajouter mon poids</span>
+      </button>
+    </footer>
+  </main>
+
+
+</body></html>

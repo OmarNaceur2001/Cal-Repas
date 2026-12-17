@@ -1,0 +1,289 @@
+<!DOCTYPE html><html lang="fr" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accueil (Mode sombre) — CalRepas</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#2FBF71',
+        'on-accent': '#063B1E',
+        'accent-soft': '#E8F8EF',
+        'macro-carbs': '#F59E0B',
+        'macro-carbs-soft': '#FEF3C7',
+        'macro-protein': '#EF5B5B',
+        'macro-protein-soft': '#FEE2E2',
+        'macro-fat': '#3B82F6',
+        'macro-fat-soft': '#DBEAFE',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FEE2E2',
+        'light-primary': '#111111',
+        'light-on-primary': '#FFFFFF',
+        'light-background': '#FAFAF7',
+        'light-on-background': '#111111',
+        'light-surface': '#FAFAF7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3EE',
+        'light-surface-container': '#ECECE6',
+        'light-surface-container-high': '#E2E2DA',
+        'light-on-surface': '#111111',
+        'light-on-surface-variant': '#6B7280',
+        'light-outline': '#9CA3AF',
+        'light-outline-variant': '#E5E7EB',
+        'dark-primary': '#FFFFFF',
+        'dark-on-primary': '#111111',
+        'dark-background': '#111214',
+        'dark-on-background': '#F4F4F2',
+        'dark-surface': '#111214',
+        'dark-surface-container-lowest': '#1A1C1F',
+        'dark-surface-container-low': '#22252A',
+        'dark-surface-container': '#2A2E34',
+        'dark-surface-container-high': '#333840',
+        'dark-on-surface': '#F4F4F2',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#6B7280',
+        'dark-outline-variant': '#2E3238',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '250ms',
+        'ring-progress': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ring-progress': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ring-progress': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-rounded { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto bg-light-background dark:bg-dark-background flex flex-col justify-between relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-gutter-xl flex flex-col gap-gutter-md">
+      <header class="flex items-center justify-between">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded-md bg-light-primary dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.35)]">
+            <svg width="24" height="24" viewBox="0 0 60 60" fill="none" aria-label="Logo CalRepas">
+              <path d="M10 18V12C10 10.8954 10.8954 10 12 10H18" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"></path>
+              <path d="M42 10H48C49.1046 10 50 10.8954 50 12V18" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"></path>
+              <path d="M10 42V48C10 49.1046 10.8954 50 12 50H18" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"></path>
+              <path d="M42 50H48C49.1046 50 50 49.1046 50 48V42" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"></path>
+              <circle cx="30" cy="30" r="13" stroke="#2FBF71" stroke-width="3.5"></circle>
+              <path d="M26 23V28C26 29.6569 27.3431 31 29 31H31C32.6569 31 34 29.6569 34 28V23M30 23V37" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></path>
+            </svg>
+          </div>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">CalRepas</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+          <span class="material-symbols-rounded text-[18px] text-macro-carbs" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">12 j</span>
+        </div>
+      </header>
+
+      <!-- Week Day Selector -->
+      <nav aria-label="Jours de la semaine" class="grid grid-cols-7 gap-1 pt-gutter-xs">
+        <button type="button" class="min-h-[56px] rounded-lg flex flex-col items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Lun</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums">14</span>
+        </button>
+        <button type="button" class="min-h-[56px] rounded-lg flex flex-col items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Mar</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums">15</span>
+        </button>
+        <button type="button" class="min-h-[56px] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border-2 border-light-primary dark:border-dark-primary flex flex-col items-center justify-center gap-1">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Mer</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums">16</span>
+        </button>
+        <button type="button" class="min-h-[56px] rounded-lg flex flex-col items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Jeu</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums">17</span>
+        </button>
+        <button type="button" class="min-h-[56px] rounded-lg flex flex-col items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Ven</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums">18</span>
+        </button>
+        <button type="button" class="min-h-[56px] rounded-lg flex flex-col items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Sam</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums">19</span>
+        </button>
+        <button type="button" class="min-h-[56px] rounded-lg flex flex-col items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Dim</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums">20</span>
+        </button>
+      </nav>
+
+      <!-- Large Circular Calorie Ring Card -->
+      <section class="rounded-card bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest p-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">680</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">calories restantes</span>
+          <div class="flex items-center gap-gutter-sm pt-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">1 170 consommées</span>
+            <span class="text-light-outline-variant dark:text-dark-outline-variant">·</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">1 850 obj.</span>
+          </div>
+        </div>
+        <div class="relative w-[104px] h-[104px] shrink-0 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#2A2E34" stroke-width="10"></circle>
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#2FBF71" stroke-width="10" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="92"></circle>
+          </svg>
+          <span class="material-symbols-rounded text-[24px] text-light-on-surface dark:text-dark-on-surface" aria-hidden="true">local_fire_department</span>
+        </div>
+      </section>
+
+      <!-- Three Macro Progress Bars -->
+      <section class="grid grid-cols-3 gap-gutter-sm">
+        <article class="rounded-card bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">104 g</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Glucides</span>
+          <div class="w-full h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container overflow-hidden mt-1">
+            <div class="h-full w-[56%] rounded-full bg-macro-carbs"></div>
+          </div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">/ 185 g</span>
+        </article>
+        <article class="rounded-card bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">79 g</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Protéines</span>
+          <div class="w-full h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container overflow-hidden mt-1">
+            <div class="h-full w-[61%] rounded-full bg-macro-protein"></div>
+          </div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">/ 130 g</span>
+        </article>
+        <article class="rounded-card bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">47 g</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Lipides</span>
+          <div class="w-full h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container overflow-hidden mt-1">
+            <div class="h-full w-[76%] rounded-full bg-macro-fat"></div>
+          </div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">/ 62 g</span>
+        </article>
+      </section>
+
+      <!-- Activity Card -->
+      <article class="rounded-card bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest p-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-11 h-11 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container text-accent flex items-center justify-center shrink-0">
+            <span class="material-symbols-rounded text-[22px]" aria-hidden="true">directions_walk</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">7 420 pas · 310 kcal</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Apple Santé / Google Fit</span>
+          </div>
+        </div>
+        <button type="button" class="min-h-[36px] px-gutter-md rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface shrink-0">
+          <span data-design-text-token="label-md" class="font-label text-label-md">Connecter</span>
+        </button>
+      </article>
+
+      <!-- Today's Meals -->
+      <section class="flex flex-col gap-gutter-sm">
+        <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Repas du jour</h2>
+        <article class="rounded-card bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest p-gutter-sm pr-gutter-md flex items-center gap-gutter-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBYNZc8nDs0o8wEqexng4Bm_urA-o9vxov61FhVsBNPrdhu-SLrmz5CKd2c07a88dfRu9Al65-3PALAXiUX7Zu9-NHN-c6virEs0KuFsRubFqHcZcTcYLY1HWjk83CudmODvNkNYjdQXI1S1tvLlnnVtgTwhKdlQuuvY4w4fD6TogAAbe0RQH3AOB46KVGp858S1MK-anQBbbfXr9h0wF4XNKlvRph7yVSO-wYJGirzpt4GqiQDs7KLuw" alt="Bol Poulet Quinoa" class="w-16 h-16 rounded-lg object-cover shrink-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+            <div class="flex items-center justify-between">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Bol Poulet Quinoa</h3>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">12:45</span>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">540 kcal</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">G 48 g · P 42 g · L 19 g</span>
+          </div>
+        </article>
+        <article class="rounded-card bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest p-gutter-sm pr-gutter-md flex items-center gap-gutter-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDJdpXMdyQUVtaTDsaV1KUCgGuh8QkIjb77lDtgme7B7LYoCItmqUADjnC69PIcHjfH6LXqW8YuWZJrQ44E3brh96qFT6Tn41AP7HsVyApPQtgwfHTakQ0tfVDpt8IWjDyWY3nvXXIlW7O6XQLWCaz--WP7cf0NLgu4_3mhZk-YDASToxG1pJHo3-e11gGO9yB-rslvOlfcAf0yPj0XnRNe7oR0SBeWdib9niDBAUjFyhv5RWYi3OkmJtgk-BQ" alt="Toast avocat &amp; œufs" class="w-16 h-16 rounded-lg object-cover shrink-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+            <div class="flex items-center justify-between">
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Toast avocat &amp; œufs</h3>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">08:15</span>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">420 kcal</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">G 34 g · P 21 g · L 22 g</span>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <nav aria-label="Navigation principale" class="sticky bottom-0 z-30 w-full bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm pt-gutter-sm pb-gutter-md grid grid-cols-5 items-center">
+      <a href="#accueil" aria-current="page" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface dark:text-dark-on-surface">
+        <span class="material-symbols-rounded text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm font-semibold">Accueil</span>
+      </a>
+      <a href="#progres" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-rounded text-[22px]" aria-hidden="true">monitoring</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Progrès</span>
+      </a>
+      <div class="flex flex-col items-center justify-center">
+        <button type="button" aria-label="Scanner un repas" class="w-[56px] h-[56px] -mt-6 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-[0_8px_20px_rgba(0,0,0,0.45)] flex items-center justify-center">
+          <span class="material-symbols-rounded text-[26px]" aria-hidden="true">photo_camera</span>
+        </button>
+      </div>
+      <a href="#aliments" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-rounded text-[22px]" aria-hidden="true">restaurant_menu</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Aliments</span>
+      </a>
+      <a href="#profil" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-rounded text-[22px]" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profil</span>
+      </a>
+    </nav>
+  </div>
+
+
+</body></html>

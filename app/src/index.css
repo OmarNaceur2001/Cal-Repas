@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+:root {
+  --cr-primary: #111111;
+  --cr-on-primary: #FFFFFF;
+  --cr-bg: #FAFAF7;
+  --cr-surface: #FFFFFF;
+  --cr-surface-low: #F3F3EE;
+  --cr-surface-med: #ECECE6;
+  --cr-surface-high: #E2E2DA;
+  --cr-ink: #111111;
+  --cr-ink-muted: #6B7280;
+  --cr-outline: #9CA3AF;
+  --cr-outline-variant: #E5E7EB;
+  --cr-shadow-card: 0 4px 20px rgba(17, 17, 17, 0.04);
+  --cr-accent-soft: #E8F8EF;
+  --cr-on-accent: #063B1E;
+}
+
+.dark {
+  --cr-primary: #FFFFFF;
+  --cr-on-primary: #111111;
+  --cr-bg: #111214;
+  --cr-surface: #1A1C1F;
+  --cr-surface-low: #22252A;
+  --cr-surface-med: #2A2E34;
+  --cr-surface-high: #333840;
+  --cr-ink: #F4F4F2;
+  --cr-ink-muted: #9CA3AF;
+  --cr-outline: #6B7280;
+  --cr-outline-variant: #2E3238;
+  --cr-shadow-card: 0 4px 20px rgba(0, 0, 0, 0.25);
+  --cr-accent-soft: rgba(47, 191, 113, 0.16);
+  --cr-on-accent: #6EE7A8;
+}
+
+@theme inline {
+  --color-primary: var(--cr-primary);
+  --color-on-primary: var(--cr-on-primary);
+  --color-bg: var(--cr-bg);
+  --color-surface: var(--cr-surface);
+  --color-surface-low: var(--cr-surface-low);
+  --color-surface-med: var(--cr-surface-med);
+  --color-surface-high: var(--cr-surface-high);
+  --color-ink: var(--cr-ink);
+  --color-ink-muted: var(--cr-ink-muted);
+  --color-outline: var(--cr-outline);
+  --color-outline-variant: var(--cr-outline-variant);
+
+  --color-accent: #2FBF71;
+  --color-on-accent: var(--cr-on-accent);
+  --color-accent-soft: var(--cr-accent-soft);
+
+  --color-macro-carbs: #F59E0B;
+  --color-macro-carbs-soft: #FEF3C7;
+  --color-macro-protein: #EF5B5B;
+  --color-macro-protein-soft: #FEE2E2;
+  --color-macro-fat: #3B82F6;
+  --color-macro-fat-soft: #DBEAFE;
+
+  --color-success: #16A34A;
+  --color-error: #DC2626;
+  --color-on-error: #FFFFFF;
+  --color-error-soft: #FEE2E2;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-card: 24px;
+  --radius-full: 9999px;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--cr-bg);
+    color: var(--cr-ink);
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.shadow-card {
+  box-shadow: var(--cr-shadow-card);
+}
+
+.text-display-lg {
+  font-size: 44px;
+  line-height: 48px;
+  letter-spacing: -1px;
+  font-weight: 700;
+}
+.text-display-lg-mobile {
+  font-size: 32px;
+  line-height: 36px;
+  letter-spacing: -0.75px;
+  font-weight: 700;
+}
+.text-headline-lg-mobile {
+  font-size: 26px;
+  line-height: 32px;
+  letter-spacing: -0.5px;
+  font-weight: 700;
+}
+.text-headline-md {
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.4px;
+  font-weight: 700;
+}
+.text-headline-sm {
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.2px;
+  font-weight: 600;
+}
+.text-title-lg {
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: -0.1px;
+  font-weight: 600;
+}
+.text-title-md {
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: 0px;
+  font-weight: 500;
+}
+.text-body-md {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+.text-label-lg {
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: 0px;
+  font-weight: 600;
+}
+.text-label-md {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.1px;
+  font-weight: 500;
+}
+.text-label-sm {
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.2px;
+  font-weight: 500;
+}
+
+@keyframes scanSweep {
+  0%, 100% {
+    transform: translateY(-90px);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateY(90px);
+    opacity: 1;
+  }
+}
+
+.animate-scan-line {
+  animation: scanSweep 2.2s ease-in-out infinite;
+}

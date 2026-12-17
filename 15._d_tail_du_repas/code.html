@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Détail du repas — CalRepas</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#2FBF71',
+        'on-accent': '#063B1E',
+        'accent-soft': '#E8F8EF',
+        'macro-carbs': '#F59E0B',
+        'macro-carbs-soft': '#FEF3C7',
+        'macro-protein': '#EF5B5B',
+        'macro-protein-soft': '#FEE2E2',
+        'macro-fat': '#3B82F6',
+        'macro-fat-soft': '#DBEAFE',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FEE2E2',
+        'light-primary': '#111111',
+        'light-on-primary': '#FFFFFF',
+        'light-background': '#FAFAF7',
+        'light-on-background': '#111111',
+        'light-surface': '#FAFAF7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3EE',
+        'light-surface-container': '#ECECE6',
+        'light-surface-container-high': '#E2E2DA',
+        'light-on-surface': '#111111',
+        'light-on-surface-variant': '#6B7280',
+        'light-outline': '#9CA3AF',
+        'light-outline-variant': '#E5E7EB',
+        'dark-primary': '#FFFFFF',
+        'dark-on-primary': '#111111',
+        'dark-background': '#111214',
+        'dark-on-background': '#F4F4F2',
+        'dark-surface': '#111214',
+        'dark-surface-container-lowest': '#1A1C1F',
+        'dark-surface-container-low': '#22252A',
+        'dark-surface-container': '#2A2E34',
+        'dark-surface-container-high': '#333840',
+        'dark-on-surface': '#F4F4F2',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#6B7280',
+        'dark-outline-variant': '#2E3238',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '250ms',
+        'ring-progress': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ring-progress': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ring-progress': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-rounded { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <main class="min-h-[884px] w-full max-w-[390px] mx-auto bg-light-background flex flex-col pb-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Photo -->
+    <section class="relative h-[250px] w-full overflow-hidden shrink-0">
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrBYNZc8nDs0o8wEqexng4Bm_urA-o9vxov61FhVsBNPrdhu-SLrmz5CKd2c07a88dfRu9Al65-3PALAXiUX7Zu9-NHN-c6virEs0KuFsRubFqHcZcTcYLY1HWjk83CudmODvNkNYjdQXI1S1tvLlnnVtgTwhKdlQuuvY4w4fD6TogAAbe0RQH3AOB46KVGp858S1MK-anQBbbfXr9h0wF4XNKlvRph7yVSO-wYJGirzpt4GqiQDs7KLuw" alt="Bol Poulet Quinoa &amp; Avocat" class="w-full h-full object-cover">
+      <div class="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/25"></div>
+      <header class="absolute top-0 left-0 right-0 flex items-center justify-between px-page-margin pt-gutter-md">
+        <button type="button" aria-label="Retour" class="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20">
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" onclick="toggleFav(this)" aria-label="Ajouter aux favoris" class="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20">
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">favorite_border</span>
+          </button>
+          <button type="button" aria-label="Modifier le repas" class="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20">
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">edit</span>
+          </button>
+        </div>
+      </header>
+    </section>
+
+    <div class="flex-1 -mt-6 relative z-10 rounded-t-card bg-light-background px-page-margin pt-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-gutter-sm">
+        <div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Déjeuner · Aujourd&#39;hui à 12:45</span>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Bol Poulet Quinoa &amp; Avocat</h1>
+        </div>
+      </div>
+
+      <!-- Nutrition summary -->
+      <article class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex items-center justify-between">
+        <span data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Énergie totale</span>
+        <span data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface tabular-nums">540 kcal</span>
+      </article>
+
+      <div class="grid grid-cols-3 gap-gutter-sm">
+        <article class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-1">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-macro-carbs"></span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Glucides</span>
+          </div>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">48 g</span>
+        </article>
+        <article class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-1">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-macro-protein"></span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Protéines</span>
+          </div>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">42 g</span>
+        </article>
+        <article class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-1">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-macro-fat"></span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Lipides</span>
+          </div>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">19 g</span>
+        </article>
+      </div>
+
+      <!-- Ingredients -->
+      <section class="flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Ingrédients</h2>
+          <button type="button" class="min-h-[36px] px-gutter-sm text-light-on-surface font-label text-label-md">Modifier</button>
+        </div>
+        <ul class="rounded-card bg-light-surface-container-lowest divide-y divide-light-outline-variant px-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)]">
+          <li class="min-h-[52px] py-gutter-sm flex items-center justify-between">
+            <div>
+              <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Blanc de poulet grillé</p>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">150 g</p>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums">248 kcal</span>
+          </li>
+          <li class="min-h-[52px] py-gutter-sm flex items-center justify-between">
+            <div>
+              <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Quinoa cuit</p>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">120 g</p>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums">144 kcal</span>
+          </li>
+          <li class="min-h-[52px] py-gutter-sm flex items-center justify-between">
+            <div>
+              <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Avocat &amp; edamame</p>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">85 g</p>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums">148 kcal</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Actions: Favorite & Delete -->
+      <div class="flex flex-col gap-gutter-sm pt-gutter-sm">
+        <button type="button" class="w-full min-h-[48px] px-gutter-lg rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface flex items-center justify-center gap-gutter-sm">
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">favorite</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Ajouter aux favoris</span>
+        </button>
+        <button type="button" class="w-full min-h-[48px] px-gutter-lg rounded-full bg-light-surface-container-lowest border border-error text-error flex items-center justify-center gap-gutter-sm">
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">delete</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Supprimer ce repas</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function toggleFav(btn) {
+      const icon = btn.querySelector('.material-symbols-rounded');
+      const filled = icon.textContent.trim() === 'favorite';
+      icon.textContent = filled ? 'favorite_border' : 'favorite';
+    }
+  </script>
+
+
+</body></html>

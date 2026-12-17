@@ -1,0 +1,243 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Configuration du profil — CalRepas</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#2FBF71',
+        'on-accent': '#063B1E',
+        'accent-soft': '#E8F8EF',
+        'macro-carbs': '#F59E0B',
+        'macro-carbs-soft': '#FEF3C7',
+        'macro-protein': '#EF5B5B',
+        'macro-protein-soft': '#FEE2E2',
+        'macro-fat': '#3B82F6',
+        'macro-fat-soft': '#DBEAFE',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FEE2E2',
+        'light-primary': '#111111',
+        'light-on-primary': '#FFFFFF',
+        'light-background': '#FAFAF7',
+        'light-on-background': '#111111',
+        'light-surface': '#FAFAF7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3EE',
+        'light-surface-container': '#ECECE6',
+        'light-surface-container-high': '#E2E2DA',
+        'light-on-surface': '#111111',
+        'light-on-surface-variant': '#6B7280',
+        'light-outline': '#9CA3AF',
+        'light-outline-variant': '#E5E7EB',
+        'dark-primary': '#FFFFFF',
+        'dark-on-primary': '#111111',
+        'dark-background': '#111214',
+        'dark-on-background': '#F4F4F2',
+        'dark-surface': '#111214',
+        'dark-surface-container-lowest': '#1A1C1F',
+        'dark-surface-container-low': '#22252A',
+        'dark-surface-container': '#2A2E34',
+        'dark-surface-container-high': '#333840',
+        'dark-on-surface': '#F4F4F2',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#6B7280',
+        'dark-outline-variant': '#2E3238',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '250ms',
+        'ring-progress': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ring-progress': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ring-progress': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-rounded { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <main class="min-h-[884px] w-full max-w-[390px] mx-auto bg-light-background flex flex-col justify-between px-page-margin py-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <!-- Top bar with back button and progress bar -->
+      <header class="flex items-center gap-gutter-md pt-gutter-xs">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Retour" class="inline-flex items-center justify-center w-[44px] h-[44px] rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant shrink-0">
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex-1 h-2 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100" aria-label="Progression du profil">
+          <div class="h-full w-1/2 rounded-full bg-light-primary"></div>
+        </div>
+        <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">3/6</span>
+      </header>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Parle-nous de toi</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Ces informations permettent de calculer ton besoin calorique quotidien avec précision.</p>
+      </div>
+
+      <!-- Profile fields -->
+      <div class="flex flex-col gap-gutter-md">
+        <!-- Sexe -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Sexe</span>
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <button type="button" onclick="selectSex(this)" class="sex-btn min-h-[48px] rounded-lg bg-light-primary text-light-on-primary font-label text-label-lg flex items-center justify-center gap-gutter-xs">
+              <span class="material-symbols-rounded text-[18px]" aria-hidden="true">female</span>
+              <span>Femme</span>
+            </button>
+            <button type="button" onclick="selectSex(this)" class="sex-btn min-h-[48px] rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg flex items-center justify-center gap-gutter-xs">
+              <span class="material-symbols-rounded text-[18px]" aria-hidden="true">male</span>
+              <span>Homme</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Âge & Taille -->
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <label class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Âge</span>
+            <div class="flex items-baseline gap-gutter-xs">
+              <input type="number" value="28" class="w-16 p-0 border-0 bg-transparent font-headline text-headline-md text-light-on-surface tabular-nums focus:ring-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">ans</span>
+            </div>
+          </label>
+          <label class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Taille</span>
+            <div class="flex items-baseline gap-gutter-xs">
+              <input type="number" value="168" class="w-16 p-0 border-0 bg-transparent font-headline text-headline-md text-light-on-surface tabular-nums focus:ring-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">cm</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- Poids actuel & Poids cible -->
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <label class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Poids actuel</span>
+            <div class="flex items-baseline gap-gutter-xs">
+              <input type="number" step="0.1" value="64.2" class="w-16 p-0 border-0 bg-transparent font-headline text-headline-md text-light-on-surface tabular-nums focus:ring-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">kg</span>
+            </div>
+          </label>
+          <label class="rounded-card bg-light-surface-container-lowest p-gutter-md shadow-[0_4px_20px_rgba(17,17,17,0.04)] flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Poids cible</span>
+            <div class="flex items-baseline gap-gutter-xs">
+              <input type="number" step="0.1" value="60.0" class="w-16 p-0 border-0 bg-transparent font-headline text-headline-md text-accent tabular-nums focus:ring-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">kg</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- Niveau d'activité -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Niveau d&#39;activité</span>
+          <div class="flex flex-col gap-gutter-sm">
+            <button type="button" onclick="selectActivity(this)" class="act-btn min-h-[56px] px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between text-left">
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Sédentaire</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Peu ou pas d&#39;exercice</p>
+              </div>
+              <span class="w-5 h-5 rounded-full border-2 border-light-outline-variant"></span>
+            </button>
+            <button type="button" onclick="selectActivity(this)" class="act-btn min-h-[56px] px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-lowest border-2 border-light-primary flex items-center justify-between text-left">
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Modérément actif</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Sport 2 à 3 fois par semaine</p>
+              </div>
+              <span class="material-symbols-rounded text-[22px] text-light-primary" aria-hidden="true">check_circle</span>
+            </button>
+            <button type="button" onclick="selectActivity(this)" class="act-btn min-h-[56px] px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between text-left">
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Très actif</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Entraînement 4 à 6 fois par semaine</p>
+              </div>
+              <span class="w-5 h-5 rounded-full border-2 border-light-outline-variant"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="pt-gutter-lg pb-gutter-sm">
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center min-h-[52px] px-gutter-lg rounded-full bg-light-primary text-light-on-primary hover:opacity-90 active:scale-[0.98] transition-transform duration-state-change ease-state-change">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Continuer</span>
+      </button>
+    </footer>
+  </main>
+
+  <script>
+    function selectSex(el) {
+      document.querySelectorAll('.sex-btn').forEach(b => {
+        b.className = "sex-btn min-h-[48px] rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg flex items-center justify-center gap-gutter-xs";
+      });
+      el.className = "sex-btn min-h-[48px] rounded-lg bg-light-primary text-light-on-primary font-label text-label-lg flex items-center justify-center gap-gutter-xs";
+    }
+    function selectActivity(el) {
+      document.querySelectorAll('.act-btn').forEach(b => {
+        b.className = "act-btn min-h-[56px] px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between text-left";
+        b.lastElementChild.outerHTML = '<span class="w-5 h-5 rounded-full border-2 border-light-outline-variant"></span>';
+      });
+      el.className = "act-btn min-h-[56px] px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-lowest border-2 border-light-primary flex items-center justify-between text-left";
+      el.lastElementChild.outerHTML = '<span class="material-symbols-rounded text-[22px] text-light-primary" aria-hidden="true">check_circle</span>';
+    }
+  </script>
+
+
+</body></html>
