@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - phase-1-screen-integration
+      - fix/functional-backend
   pull_request:
     paths:
       - "app/**"

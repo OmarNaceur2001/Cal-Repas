@@ -61,7 +61,7 @@ Deno.serve(async (request) => {
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const geminiApiKey = Deno.env.get('GEMINI_API_KEY');
-  const model = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash';
+  const model = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
 
   if (!supabaseUrl || !anonKey || !serviceRoleKey || !geminiApiKey) {
     return json({ error: 'The server is missing a required secret. Configure Supabase and GEMINI_API_KEY.' }, 500);
