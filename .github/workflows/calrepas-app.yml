@@ -3,6 +3,7 @@ name: CalRepas app checks
 on:
   push:
     branches:
+      - main
       - phase-1-screen-integration
   pull_request:
     paths:
