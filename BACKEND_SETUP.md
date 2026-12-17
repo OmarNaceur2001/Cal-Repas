@@ -91,11 +91,15 @@ Après configuration et déploiement, vérifie dans cet ordre :
 9. Tester le changement de mot de passe via l'e-mail de récupération.
 10. Tester la suppression du compte et vérifier que les lignes et photos associées disparaissent.
 
+## Validation déjà obtenue
+
+GitHub Actions a exécuté avec succès `npm ci`, `npm run build` et `npx vitest run` sur le code de cette branche le 17 décembre 2026 (run 50074024090). Cela valide l'installation, la compilation TypeScript/Vite et les tests unitaires existants. Cela ne valide pas les appels réseau réels, la configuration Supabase, Gemini, ni le fonctionnement Android.
+
 ## Fonctions qui restent à intégrer ou à valider
 
-- Le lecteur de code-barres / Open Food Facts n'est pas encore câblé.
-- Les achats intégrés et les webhooks RevenueCat ne sont pas encore implémentés.
-- La caméra utilise le sélecteur de capture du navigateur mobile ; le contrôle natif du flash et la caméra Capacitor ne sont pas encore intégrés.
-- La dictée utilise Web Speech du navigateur/appareil. Les langues et la qualité varient selon le moteur vocal du téléphone ; elle doit être testée en conditions réelles.
+- Le lecteur de code-barres / Open Food Facts n'est pas encore câblé ; l'écran est encore un placeholder.
+- Les achats intégrés et les webhooks RevenueCat ne sont pas encore implémentés ; l'écran abonnement reste informatif.
+- La capture photo utilise le sélecteur de capture du navigateur mobile. Le flux caméra Capacitor natif, le contrôle réel du flash et les permissions Android natives ne sont pas encore intégrés.
+- La dictée utilise Web Speech du navigateur/appareil. La langue est sélectionnée à partir de la langue du navigateur (arabe ou français), mais la précision et la disponibilité doivent être testées sur ton téléphone.
 - Les flows d'authentification, SQL, Edge Functions, build et Android doivent être testés dans le projet Supabase réel et sur appareil. Les commits de cette branche ne constituent pas une preuve de déploiement.
 
