@@ -1,4 +1,5 @@
 import { ArrowLeft, BadgeCheck } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/AppStateContext';
@@ -7,7 +8,9 @@ import { calculateDailyPlan } from '../lib/nutrition';
 
 export function DailyPlanScreen() {
   const navigate = useNavigate();
-  const { state } = useAppState();
+  const { state, saveOnboardingProfile } = useAppState();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const d = state.onboardingDraft;
 
   const isComplete =
@@ -165,12 +168,30 @@ export function DailyPlanScreen() {
       </div>
 
       <footer className="pt-6 pb-2">
+        {error && <p role="alert" className="text-label-md text-error">{error}</p>}
         <button
           type="button"
-          onClick={() => navigate('/connexion')}
+          disabled={saving}
+          onClick={async () => {
+            if (saving) return;
+            if (!state.isAuthenticated) {
+              navigate('/connexion');
+              return;
+            }
+            setSaving(true);
+            setError(null);
+            try {
+              await saveOnboardingProfile();
+              navigate('/accueil', { replace: true });
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Impossible d’enregistrer ton profil.');
+            } finally {
+              setSaving(false);
+            }
+          }}
           className="w-full inline-flex items-center justify-center min-h-[52px] px-6 rounded-full bg-primary text-on-primary hover:opacity-90 active:scale-[0.98] transition-transform duration-120 text-label-lg"
         >
-          C&apos;est parti
+          {saving ? 'Enregistrement…' : 'C&apos;est parti'}
         </button>
       </footer>
     </MobileShell>

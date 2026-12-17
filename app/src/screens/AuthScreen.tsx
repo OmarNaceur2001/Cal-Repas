@@ -3,37 +3,59 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/AppStateContext';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 export function AuthScreen() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { completeAuth } = useAppState();
+  const { authenticateWithPassword, signInWithGoogle, authError } = useAppState();
 
   const [isLogin, setIsLogin] = useState(searchParams.get('mode') === 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = email.trim();
+    const trimmed = email.trim().toLowerCase();
     if (!trimmed || !trimmed.includes('@')) {
       setError('Indique une adresse e-mail valide.');
       return;
     }
-    if (password.length < 6) {
-      setError('Le mot de passe doit contenir au moins 6 caractères.');
+    if (password.length < 8) {
+      setError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
     setError(null);
-    completeAuth({ email: trimmed, isSignUp: !isLogin });
-    navigate('/accueil', { replace: true });
+    setNotice(null);
+    setLoading(true);
+    try {
+      const result = await authenticateWithPassword({ email: trimmed, password, isSignUp: !isLogin });
+      if (result.needsEmailConfirmation) {
+        setNotice('Compte créé. Vérifie ta boîte e-mail et confirme ton adresse avant de te connecter.');
+        return;
+      }
+      navigate('/accueil', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'L’authentification a échoué.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleGoogleSignIn = () => {
-    completeAuth({ email: email.trim() || 'google-user@calrepas.app', isSignUp: !isLogin });
-    navigate('/accueil', { replace: true });
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setNotice(null);
+    setLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'La connexion Google a échoué.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -66,6 +88,7 @@ export function AuthScreen() {
         <section className="flex flex-col gap-2">
           <button
             type="button"
+            disabled={loading || !isSupabaseConfigured()}
             onClick={handleGoogleSignIn}
             className="w-full min-h-[52px] px-6 rounded-full bg-surface text-ink border border-outline-variant flex items-center justify-center gap-2 hover:bg-surface-low transition-colors duration-120"
           >
@@ -147,17 +170,23 @@ export function AuthScreen() {
             </div>
           </label>
 
-          {error && (
+          {(error || authError) && (
             <p role="alert" className="rounded-lg bg-error-soft text-error px-4 py-3 text-label-md">
-              {error}
+              {error ?? authError}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="rounded-lg bg-accent-soft text-on-accent px-4 py-3 text-label-md">
+              {notice}
             </p>
           )}
 
           <button
             type="submit"
+            disabled={loading || !isSupabaseConfigured()}
             className="w-full inline-flex items-center justify-center min-h-[52px] px-6 rounded-full bg-primary text-on-primary hover:opacity-90 active:scale-[0.98] transition-transform duration-120 text-label-lg mt-1"
           >
-            {isLogin ? 'Se connecter' : 'Créer mon compte'}
+            {loading ? 'Connexion…' : isLogin ? 'Se connecter' : 'Créer mon compte'}
           </button>
         </form>
       </div>
@@ -170,6 +199,7 @@ export function AuthScreen() {
             onClick={() => {
               setIsLogin((v) => !v);
               setError(null);
+              setNotice(null);
             }}
             className="font-semibold text-ink underline min-h-[32px]"
           >

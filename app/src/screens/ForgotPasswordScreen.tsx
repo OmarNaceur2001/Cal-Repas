@@ -2,6 +2,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { HeaderBar } from '../components/HeaderBar';
+import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { MobileShell } from '../components/MobileShell';
 
 export function ForgotPasswordScreen() {
@@ -10,14 +11,24 @@ export function ForgotPasswordScreen() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!email.trim().includes('@')) {
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed.includes('@')) {
       setError('Indique une adresse e-mail valide.');
       return;
     }
     setError(null);
-    setSent(true);
+    try {
+      const client = getSupabaseClient();
+      const { error: resetError } = await client.auth.resetPasswordForEmail(trimmed, {
+        redirectTo: window.location.origin + '/mot-de-passe-oublie',
+      });
+      if (resetError) throw resetError;
+      setSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible d’envoyer le lien de réinitialisation.');
+    }
   };
 
   return (
@@ -32,14 +43,19 @@ export function ForgotPasswordScreen() {
           </p>
         </div>
 
+        {!isSupabaseConfigured() && (
+          <p role="alert" className="rounded-lg bg-error-soft text-error px-4 py-3 text-label-md">
+            Supabase n’est pas configuré. Vérifie app/.env.local.
+          </p>
+        )}
         {sent ? (
           <div className="rounded-card bg-surface p-6 shadow-card flex flex-col items-center text-center gap-3">
             <div className="w-12 h-12 rounded-full bg-accent-soft text-on-accent flex items-center justify-center">
               <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
             </div>
-            <h3 className="text-headline-sm text-ink">E-mail prêt à être envoyé</h3>
+            <h3 className="text-headline-sm text-ink">E-mail envoyé</h3>
             <p className="text-body-md text-ink-muted">
-              Si un compte existe pour <strong>{email}</strong>, tu recevras les instructions par e-mail (connexion Supabase configurée en Phase 2).
+              Si un compte existe pour <strong>{email}</strong>, tu recevras les instructions par e-mail.
             </p>
           </div>
         ) : (
@@ -63,6 +79,7 @@ export function ForgotPasswordScreen() {
 
             <button
               type="submit"
+              disabled={!isSupabaseConfigured()}
               className="w-full min-h-[52px] px-6 rounded-full bg-primary text-on-primary text-label-lg hover:opacity-90"
             >
               Envoyer le lien
