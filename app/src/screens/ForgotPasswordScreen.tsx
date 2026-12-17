@@ -17,10 +17,22 @@ export function ForgotPasswordScreen() {
 
   useEffect(() => {
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    if (hash.get('type') === 'recovery') {
+    const query = new URLSearchParams(window.location.search);
+    if (hash.get('type') === 'recovery' || query.has('code')) {
       setRecoveryMode(true);
       setSent(false);
     }
+
+    if (!isSupabaseConfigured()) return;
+    const client = getSupabaseClient();
+    const { data } = client.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        setSent(false);
+        setError(null);
+      }
+    });
+    return () => data.subscription.unsubscribe();
   }, []);
 
   const handleSubmit = async (e: FormEvent) => {

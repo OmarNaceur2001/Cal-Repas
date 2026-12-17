@@ -26,6 +26,14 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - name: Synchronize npm lockfile after dependency changes
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Upload synchronized npm lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: calrepas-app-lockfile
+          path: app/package-lock.json
+          retention-days: 7
       - name: Install dependencies
         run: npm ci
       - name: Build

@@ -349,7 +349,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const applyAuthenticatedUser = async (user: User | null) => {
     if (!user) {
-      setState((prev) => ({ ...prev, isAuthenticated: false, profile: null }));
+      // Never leave a previous account's cached records visible after the session expires.
+      setState((prev) => ({
+        ...EMPTY_STATE,
+        onboardingDraft: prev.onboardingDraft,
+      }));
+      localStorage.removeItem(ACTIVE_USER_KEY);
       setAuthReady(true);
       return;
     }
