@@ -38,10 +38,10 @@ Deno.serve(async (request) => {
   const userId = userData.user.id;
 
   // Photos are stored directly inside each user's UUID folder.
-  for (let offset = 0; offset < 100_000; offset += 1000) {
+  for (let page = 0; page < 100; page += 1) {
     const { data: objects, error: listError } = await admin.storage
       .from('meal-photos')
-      .list(userId, { limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } });
+      .list(userId, { limit: 1000, offset: 0, sortBy: { column: 'name', order: 'asc' } });
     if (listError) return json({ error: 'Could not list account photos for deletion.' }, 500);
     const paths = (objects ?? [])
       .filter((object) => object.id && object.name)
@@ -50,7 +50,8 @@ Deno.serve(async (request) => {
       const { error: removeError } = await admin.storage.from('meal-photos').remove(paths);
       if (removeError) return json({ error: 'Could not delete all account photos. Account was not deleted.' }, 500);
     }
-    if (!objects || objects.length < 1000) break;
+    if (!objects || objects.length === 0 || objects.length < 1000) break;
+    if (paths.length === 0) return json({ error: 'Unexpected nested storage content; account deletion was stopped safely.' }, 500);
   }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
