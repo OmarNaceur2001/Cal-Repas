@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  ArrowLeft, Check, ChevronRight, CircleUserRound, Heart, Plus, Search,
+  ArrowLeft, ChevronRight, CircleUserRound, Heart, Plus, Search,
   Settings, SlidersHorizontal, Utensils, Trash2, X, Moon, Sun, Monitor,
-  ShieldCheck, Scale, Droplets, LogOut, Crown, Info, AlertTriangle,
+  ShieldCheck, Scale, Droplets, LogOut, Crown,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { ConfirmModal } from '../components/ConfirmModal';
