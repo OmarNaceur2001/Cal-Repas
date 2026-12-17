@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowLeft, Check, ChevronRight, CircleUserRound, Heart, Plus, Search,
   Settings, SlidersHorizontal, Utensils, Trash2, X, Moon, Sun, Monitor,
@@ -11,20 +11,20 @@ import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/AppStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { calculateBmi, computeMealTotals, minKcalForSex, MEAL_TYPE_LABELS } from '../lib/nutrition';
-import { formatDecimalFr, formatNumberFr, formatShortFrenchDate, toLocalDateKey } from '../lib/date';
+import { formatDecimalFr, formatNumberFr, formatShortFrenchDate } from '../lib/date';
 import type { FoodItem, Meal, MealItem, MealType, ThemeMode } from '../types/calrepas';
 
 const mealTypes: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const fieldClass = 'w-full min-h-[48px] px-4 rounded-xl bg-surface-low border border-outline-variant text-body-md text-ink focus:outline-none focus:ring-2 focus:ring-accent';
 const cardClass = 'rounded-card bg-surface p-4 shadow-card';
 
-function PageButton({ children, onClick, danger = false }: { children: React.ReactNode; onClick: () => void; danger?: boolean }) {
+function PageButton({ children, onClick, danger = false }: { children: ReactNode; onClick: () => void; danger?: boolean }) {
   return <button type="button" onClick={onClick} className={\`w-full min-h-[50px] px-4 rounded-full border flex items-center justify-center gap-2 text-label-lg \${danger ? 'border-error text-error bg-surface' : 'border-outline-variant text-ink bg-surface'}\`}>{children}</button>;
 }
 
 export function FoodsScreen() {
   const navigate = useNavigate();
-  const { state, toggleFoodFavorite, toggleMealFavorite } = useAppState();
+  const { state, toggleFoodFavorite, toggleMealFavorite, logFoodToJournal, saveDraftMealToJournal } = useAppState();
   const [tab, setTab] = useState<'favorites' | 'recent' | 'mine'>('favorites');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<{ kind: 'food'; item: FoodItem } | { kind: 'meal'; item: Meal } | null>(null);
@@ -74,13 +74,21 @@ export function FoodsScreen() {
         )}
       </main>
       {selected && <div role="dialog" aria-modal="true" aria-labelledby="add-food-title" className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
-        <form onSubmit={(e) => { e.preventDefault(); if (selected.kind === 'food') { const n = Number(portions); if (Number.isFinite(n) && n > 0 && n <= 20) { useAppState; /* action is performed below */ } } }} className="hidden" />
         <div className="w-full max-w-[390px] rounded-card bg-surface p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between"><h2 id="add-food-title" className="text-headline-sm text-ink">Ajouter au journal</h2><button type="button" onClick={() => setSelected(null)} aria-label="Fermer"><X /></button></div>
           <p className="text-title-md text-ink">{selected.item.name}</p>
           {selected.kind === 'food' && <label className="flex flex-col gap-1"><span className="text-label-md text-ink">Nombre de portions</span><input type="number" min="0.25" max="20" step="0.25" value={portions} onChange={(e) => setPortions(e.target.value)} className={fieldClass} /></label>}
           <label className="flex flex-col gap-1"><span className="text-label-md text-ink">Type de repas</span><select value={mealType} onChange={(e) => setMealType(e.target.value as MealType)} className={fieldClass}>{mealTypes.map((type) => <option key={type} value={type}>{MEAL_TYPE_LABELS[type]}</option>)}</select></label>
-          <button type="button" onClick={() => { if (selected.kind === 'food') { const n = Number(portions); if (Number.isFinite(n) && n > 0 && n <= 20) { /* log is handled through context below */ } } }} className="hidden" />
+          <button type="button" onClick={() => {
+            if (selected.kind === 'food') {
+              const count = Number(portions);
+              if (!Number.isFinite(count) || count <= 0 || count > 20) return;
+              logFoodToJournal(selected.item, count, mealType);
+            } else {
+              saveDraftMealToJournal({ name: selected.item.name, mealType, portions: selected.item.portions, photoUrl: selected.item.photoUrl, items: selected.item.items, source: 'food', isFavorite: selected.item.isFavorite });
+            }
+            setSelected(null);
+          }} className="w-full min-h-12 rounded-full bg-primary text-on-primary text-label-lg">Ajouter au journal</button>
           <button type="button" onClick={() => setSelected(null)} className="w-full min-h-12 rounded-full bg-surface-low text-ink">Annuler</button>
         </div>
       </div>}
