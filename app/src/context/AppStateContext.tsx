@@ -94,18 +94,18 @@ interface AppStateContextValue {
   saveOnboardingProfile: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => void;
-  updateProfileGoals: (patch: Partial<Pick<UserProfile, 'dailyKcal' | 'carbsG' | 'proteinG' | 'fatG' | 'targetWeightKg'>>) => void;
+  updateProfileGoals: (patch: Partial<Pick<UserProfile, 'dailyKcal' | 'carbsG' | 'proteinG' | 'fatG' | 'targetWeightKg'>>) => Promise<void>;
   acceptAiConsent: () => void;
-  saveDraftMealToJournal: (meal: DraftScanMeal, dateKey?: string) => Meal;
-  updateMeal: (meal: Meal) => void;
-  deleteMeal: (mealId: string) => void;
-  toggleMealFavorite: (mealId: string) => void;
-  saveFood: (food: Omit<FoodItem, 'id'> & { id?: string }) => FoodItem;
-  deleteFood: (foodId: string) => void;
-  toggleFoodFavorite: (foodId: string) => void;
-  logFoodToJournal: (food: FoodItem, portions: number, mealType: MealType, dateKey?: string) => Meal;
-  saveWaterForDate: (dateKey: string, ml: number) => void;
-  addWeightEntry: (weightKg: number, dateKey?: string) => void;
+  saveDraftMealToJournal: (meal: DraftScanMeal, dateKey?: string) => Promise<Meal>;
+  updateMeal: (meal: Meal) => Promise<void>;
+  deleteMeal: (mealId: string) => Promise<void>;
+  toggleMealFavorite: (mealId: string) => Promise<void>;
+  saveFood: (food: Omit<FoodItem, 'id'> & { id?: string }) => Promise<FoodItem>;
+  deleteFood: (foodId: string) => Promise<void>;
+  toggleFoodFavorite: (foodId: string) => Promise<void>;
+  logFoodToJournal: (food: FoodItem, portions: number, mealType: MealType, dateKey?: string) => Promise<Meal>;
+  saveWaterForDate: (dateKey: string, ml: number) => Promise<void>;
+  addWeightEntry: (weightKg: number, dateKey?: string) => Promise<void>;
 }
 
 function isCompleteOnboarding(value: unknown): value is OnboardingDraft & {
@@ -218,6 +218,123 @@ async function loadOrCreateProfile(
   return profileFromRow(created as Record<string, unknown>);
 }
 
+type RemoteCollections = Pick<PersistedState, 'meals' | 'foods' | 'waterLogs' | 'weightLogs'>;
+
+async function getSignedPhotoUrl(client: SupabaseClient, path: unknown): Promise<string | undefined> {
+  if (typeof path !== 'string' || !path) return undefined;
+  const { data, error } = await client.storage.from('meal-photos').createSignedUrl(path, 60 * 60);
+  if (error) return undefined;
+  return data.signedUrl;
+}
+
+function mealItemFromRow(row: Record<string, unknown>): MealItem {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    grams: Number(row.grams),
+    per100g: {
+      kcal: Number(row.kcal_per_100g),
+      carbs: Number(row.carbs_per_100g),
+      protein: Number(row.protein_per_100g),
+      fat: Number(row.fat_per_100g),
+    },
+  };
+}
+
+async function loadRemoteCollections(client: SupabaseClient, userId: string): Promise<RemoteCollections> {
+  const [mealsResult, foodsResult, waterResult, weightResult] = await Promise.all([
+    client.from('meals').select('*, items:meal_items(*)').eq('user_id', userId).order('meal_date', { ascending: false }),
+    client.from('foods').select('*, ingredients:recipe_items(*)').eq('user_id', userId).order('created_at', { ascending: false }),
+    client.from('water_logs').select('log_date, consumed_ml').eq('user_id', userId),
+    client.from('weight_logs').select('id, log_date, weight_kg').eq('user_id', userId).order('log_date', { ascending: true }),
+  ]);
+
+  for (const result of [mealsResult, foodsResult, waterResult, weightResult]) {
+    if (result.error) throw result.error;
+  }
+
+  const mealRows = (mealsResult.data ?? []) as Array<Record<string, unknown>>;
+  const meals = await Promise.all(mealRows.map(async (row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    mealType: row.meal_type as MealType,
+    date: String(row.meal_date),
+    time: String(row.meal_time).slice(0, 5),
+    portions: Number(row.portions),
+    photoUrl: await getSignedPhotoUrl(client, row.photo_path),
+    items: ((row.items ?? []) as Array<Record<string, unknown>>).map(mealItemFromRow),
+    source: row.source as Meal['source'],
+    isFavorite: Boolean(row.is_favorite),
+  })));
+
+  const foodRows = (foodsResult.data ?? []) as Array<Record<string, unknown>>;
+  const foods = await Promise.all(foodRows.map(async (row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    isRecipe: Boolean(row.is_recipe),
+    servingLabel: String(row.serving_label),
+    servingGrams: Number(row.serving_grams),
+    photoUrl: await getSignedPhotoUrl(client, row.photo_path),
+    kcal: Number(row.kcal),
+    carbsG: Number(row.carbs_g),
+    proteinG: Number(row.protein_g),
+    fatG: Number(row.fat_g),
+    isFavorite: Boolean(row.is_favorite),
+    ingredients: ((row.ingredients ?? []) as Array<Record<string, unknown>>).map(mealItemFromRow),
+  })));
+
+  const waterLogs: Record<string, number> = {};
+  for (const row of (waterResult.data ?? []) as Array<Record<string, unknown>>) {
+    waterLogs[String(row.log_date)] = Number(row.consumed_ml);
+  }
+
+  const weightLogs: WeightEntry[] = ((weightResult.data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+    id: String(row.id),
+    date: String(row.log_date),
+    weightKg: Number(row.weight_kg),
+  }));
+
+  return { meals, foods, waterLogs, weightLogs };
+}
+
+async function requireCurrentUser(client: SupabaseClient): Promise<User> {
+  const { data, error } = await client.auth.getUser();
+  if (error) throw error;
+  if (!data.user) throw new Error('Connecte-toi pour enregistrer tes données.');
+  return data.user;
+}
+
+async function uploadMealPhoto(client: SupabaseClient, userId: string, dataUrl?: string): Promise<string | null> {
+  if (!dataUrl?.startsWith('data:image/')) return null;
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(blob.type)) {
+    throw new Error('Format de photo non pris en charge.');
+  }
+  const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${userId}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await client.storage.from('meal-photos').upload(path, blob, {
+    contentType: blob.type,
+    upsert: false,
+  });
+  if (error) throw error;
+  return path;
+}
+
+function mealItemToRow(item: MealItem, mealId: string, userId: string) {
+  return {
+    id: item.id,
+    meal_id: mealId,
+    user_id: userId,
+    name: item.name,
+    grams: item.grams,
+    kcal_per_100g: item.per100g.kcal,
+    carbs_per_100g: item.per100g.carbs,
+    protein_per_100g: item.per100g.protein,
+    fat_per_100g: item.per100g.fat,
+  };
+}
+
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
@@ -239,6 +356,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     try {
       const client = getSupabaseClient();
       const profile = await loadOrCreateProfile(client, user, stateRef.current.onboardingDraft);
+      const collections = await loadRemoteCollections(client, user.id);
       const previousUserId = localStorage.getItem(ACTIVE_USER_KEY);
       if (previousUserId !== user.id) {
         // Local demo data is not attributable to the new account. Clear it rather than leak it,
@@ -247,6 +365,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           ...EMPTY_STATE,
           isAuthenticated: true,
           profile,
+          ...collections,
           onboardingDraft: stateRef.current.onboardingDraft,
           aiConsentAccepted: stateRef.current.aiConsentAccepted,
         });
@@ -255,6 +374,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           ...prev,
           isAuthenticated: true,
           profile,
+          ...collections,
         }));
       }
       localStorage.setItem(ACTIVE_USER_KEY, user.id);
@@ -376,151 +496,278 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(STORAGE_KEY);
   };
 
-  const updateProfileGoals = (
+  const updateProfileGoals = async (
     patch: Partial<Pick<UserProfile, 'dailyKcal' | 'carbsG' | 'proteinG' | 'fatG' | 'targetWeightKg'>>,
   ) => {
-    setState((prev) => {
-      if (!prev.profile) return prev;
-      return {
-        ...prev,
-        profile: { ...prev.profile, ...patch },
-      };
-    });
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const payload: Record<string, number> = {};
+    if (patch.dailyKcal !== undefined) payload.daily_kcal = patch.dailyKcal;
+    if (patch.carbsG !== undefined) payload.carbs_g = patch.carbsG;
+    if (patch.proteinG !== undefined) payload.protein_g = patch.proteinG;
+    if (patch.fatG !== undefined) payload.fat_g = patch.fatG;
+    if (patch.targetWeightKg !== undefined) payload.target_weight_kg = patch.targetWeightKg;
+    const { error } = await client.from('profiles').update(payload).eq('id', user.id);
+    if (error) throw error;
+    setState((prev) => ({
+      ...prev,
+      profile: prev.profile ? { ...prev.profile, ...patch } : prev.profile,
+    }));
   };
 
   const acceptAiConsent = () => {
     setState((prev) => ({ ...prev, aiConsentAccepted: true }));
   };
 
-  const saveDraftMealToJournal = (draft: DraftScanMeal, dateKey = toLocalDateKey()): Meal => {
+  const saveDraftMealToJournal = async (
+    draft: DraftScanMeal,
+    dateKey = toLocalDateKey(),
+  ): Promise<Meal> => {
+    if (draft.items.length === 0) throw new Error('Ajoute au moins un ingrédient avant d’enregistrer ce repas.');
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const photoPath = await uploadMealPhoto(client, user.id, draft.photoUrl);
     const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const newMeal: Meal = {
-      id: crypto.randomUUID(),
+    const mealRow = {
+      user_id: user.id,
       name: draft.name.trim() || 'Repas sans titre',
-      mealType: draft.mealType,
-      date: dateKey,
-      time,
+      meal_type: draft.mealType,
+      meal_date: dateKey,
+      meal_time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`,
       portions: draft.portions,
-      photoUrl: draft.photoUrl,
-      items: draft.items,
+      photo_path: photoPath,
       source: draft.source,
-      isFavorite: Boolean(draft.isFavorite),
+      is_favorite: Boolean(draft.isFavorite),
     };
-    setState((prev) => ({
-      ...prev,
-      meals: [newMeal, ...prev.meals],
-    }));
-    return newMeal;
-  };
 
-  const updateMeal = (updated: Meal) => {
-    setState((prev) => ({
-      ...prev,
-      meals: prev.meals.map((m) => (m.id === updated.id ? updated : m)),
-    }));
-  };
+    const { data: inserted, error: insertError } = await client.from('meals').insert(mealRow).select('*').single();
+    if (insertError) {
+      if (photoPath) await client.storage.from('meal-photos').remove([photoPath]);
+      throw insertError;
+    }
 
-  const deleteMeal = (mealId: string) => {
-    setState((prev) => ({
-      ...prev,
-      meals: prev.meals.filter((m) => m.id !== mealId),
-    }));
-  };
+    const itemRows = draft.items.map((item) => mealItemToRow(item, inserted.id, user.id));
+    const { error: itemsError } = await client.from('meal_items').insert(itemRows);
+    if (itemsError) {
+      await client.from('meals').delete().eq('id', inserted.id).eq('user_id', user.id);
+      if (photoPath) await client.storage.from('meal-photos').remove([photoPath]);
+      throw itemsError;
+    }
 
-  const toggleMealFavorite = (mealId: string) => {
-    setState((prev) => ({
-      ...prev,
-      meals: prev.meals.map((m) => (m.id === mealId ? { ...m, isFavorite: !m.isFavorite } : m)),
-    }));
-  };
-
-  const saveFood = (input: Omit<FoodItem, 'id'> & { id?: string }): FoodItem => {
-    const item: FoodItem = {
-      ...input,
-      id: input.id ?? crypto.randomUUID(),
+    const photoUrl = await getSignedPhotoUrl(client, photoPath);
+    const saved: Meal = {
+      id: inserted.id,
+      name: inserted.name,
+      mealType: inserted.meal_type,
+      date: inserted.meal_date,
+      time: String(inserted.meal_time).slice(0, 5),
+      portions: Number(inserted.portions),
+      photoUrl,
+      items: draft.items,
+      source: inserted.source,
+      isFavorite: Boolean(inserted.is_favorite),
     };
-    setState((prev) => {
-      const exists = prev.foods.some((f) => f.id === item.id);
-      return {
-        ...prev,
-        foods: exists ? prev.foods.map((f) => (f.id === item.id ? item : f)) : [item, ...prev.foods],
-      };
-    });
-    return item;
+    setState((prev) => ({ ...prev, meals: [saved, ...prev.meals] }));
+    return saved;
   };
 
-  const deleteFood = (foodId: string) => {
+  const updateMeal = async (updated: Meal): Promise<void> => {
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const { error: mealError } = await client.from('meals').update({
+      name: updated.name,
+      meal_type: updated.mealType,
+      meal_date: updated.date,
+      portions: updated.portions,
+      is_favorite: Boolean(updated.isFavorite),
+    }).eq('id', updated.id).eq('user_id', user.id);
+    if (mealError) throw mealError;
+
+    const { error: removeItemsError } = await client.from('meal_items')
+      .delete().eq('meal_id', updated.id).eq('user_id', user.id);
+    if (removeItemsError) throw removeItemsError;
+    if (updated.items.length > 0) {
+      const { error: insertItemsError } = await client.from('meal_items')
+        .insert(updated.items.map((item) => mealItemToRow(item, updated.id, user.id)));
+      if (insertItemsError) throw insertItemsError;
+    }
     setState((prev) => ({
       ...prev,
-      foods: prev.foods.filter((f) => f.id !== foodId),
+      meals: prev.meals.map((meal) => meal.id === updated.id ? updated : meal),
     }));
   };
 
-  const toggleFoodFavorite = (foodId: string) => {
+  const deleteMeal = async (mealId: string): Promise<void> => {
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const meal = stateRef.current.meals.find((item) => item.id === mealId);
+    const { data: row, error: readError } = await client.from('meals')
+      .select('photo_path').eq('id', mealId).eq('user_id', user.id).maybeSingle();
+    if (readError) throw readError;
+    const { error } = await client.from('meals').delete().eq('id', mealId).eq('user_id', user.id);
+    if (error) throw error;
+    if (row?.photo_path) await client.storage.from('meal-photos').remove([String(row.photo_path)]);
+    setState((prev) => ({ ...prev, meals: prev.meals.filter((item) => item.id !== mealId) }));
+    void meal;
+  };
+
+  const toggleMealFavorite = async (mealId: string): Promise<void> => {
+    const meal = stateRef.current.meals.find((item) => item.id === mealId);
+    if (!meal) return;
+    const next = !meal.isFavorite;
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const { error } = await client.from('meals').update({ is_favorite: next })
+      .eq('id', mealId).eq('user_id', user.id);
+    if (error) throw error;
     setState((prev) => ({
       ...prev,
-      foods: prev.foods.map((f) => (f.id === foodId ? { ...f, isFavorite: !f.isFavorite } : f)),
+      meals: prev.meals.map((item) => item.id === mealId ? { ...item, isFavorite: next } : item),
     }));
   };
 
-  const logFoodToJournal = (
+  const saveFood = async (input: Omit<FoodItem, 'id'> & { id?: string }): Promise<FoodItem> => {
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const foodId = input.id ?? crypto.randomUUID();
+    const existing = Boolean(input.id);
+    const row = {
+      id: foodId,
+      user_id: user.id,
+      name: input.name,
+      is_recipe: input.isRecipe,
+      serving_label: input.servingLabel,
+      serving_grams: input.servingGrams,
+      kcal: input.kcal,
+      carbs_g: input.carbsG,
+      protein_g: input.proteinG,
+      fat_g: input.fatG,
+      is_favorite: Boolean(input.isFavorite),
+    };
+    const { error } = await client.from('foods').upsert(row, { onConflict: 'id' });
+    if (error) throw error;
+
+    const { error: clearError } = await client.from('recipe_items')
+      .delete().eq('recipe_id', foodId).eq('user_id', user.id);
+    if (clearError) throw clearError;
+    if (input.isRecipe && input.ingredients?.length) {
+      const recipeRows = input.ingredients.map((item) => ({
+        id: item.id,
+        recipe_id: foodId,
+        user_id: user.id,
+        name: item.name,
+        grams: item.grams,
+        kcal_per_100g: item.per100g.kcal,
+        carbs_per_100g: item.per100g.carbs,
+        protein_per_100g: item.per100g.protein,
+        fat_per_100g: item.per100g.fat,
+      }));
+      const { error: ingredientsError } = await client.from('recipe_items').insert(recipeRows);
+      if (ingredientsError) throw ingredientsError;
+    }
+
+    const saved: FoodItem = { ...input, id: foodId };
+    setState((prev) => ({
+      ...prev,
+      foods: existing
+        ? prev.foods.map((food) => food.id === foodId ? saved : food)
+        : [saved, ...prev.foods],
+    }));
+    return saved;
+  };
+
+  const deleteFood = async (foodId: string): Promise<void> => {
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const { error } = await client.from('foods').delete().eq('id', foodId).eq('user_id', user.id);
+    if (error) throw error;
+    setState((prev) => ({ ...prev, foods: prev.foods.filter((food) => food.id !== foodId) }));
+  };
+
+  const toggleFoodFavorite = async (foodId: string): Promise<void> => {
+    const food = stateRef.current.foods.find((item) => item.id === foodId);
+    if (!food) return;
+    const next = !food.isFavorite;
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const { error } = await client.from('foods').update({ is_favorite: next })
+      .eq('id', foodId).eq('user_id', user.id);
+    if (error) throw error;
+    setState((prev) => ({
+      ...prev,
+      foods: prev.foods.map((item) => item.id === foodId ? { ...item, isFavorite: next } : item),
+    }));
+  };
+
+  const logFoodToJournal = async (
     food: FoodItem,
     portions: number,
     mealType: MealType,
     dateKey = toLocalDateKey(),
-  ): Meal => {
+  ): Promise<Meal> => {
     const factor = 100 / Math.max(1, food.servingGrams);
     const items: MealItem[] =
       food.isRecipe && food.ingredients && food.ingredients.length > 0
         ? food.ingredients.map((ing) => ({ ...ing, id: crypto.randomUUID() }))
-        : [
-            {
-              id: crypto.randomUUID(),
-              name: food.name,
-              grams: food.servingGrams,
-              per100g: {
-                kcal: Math.round(food.kcal * factor),
-                carbs: Math.round(food.carbsG * factor * 10) / 10,
-                protein: Math.round(food.proteinG * factor * 10) / 10,
-                fat: Math.round(food.fatG * factor * 10) / 10,
-              },
+        : [{
+            id: crypto.randomUUID(),
+            name: food.name,
+            grams: food.servingGrams,
+            per100g: {
+              kcal: Math.round(food.kcal * factor),
+              carbs: Math.round(food.carbsG * factor * 10) / 10,
+              protein: Math.round(food.proteinG * factor * 10) / 10,
+              fat: Math.round(food.fatG * factor * 10) / 10,
             },
-          ];
-
-    return saveDraftMealToJournal(
-      {
-        name: food.name,
-        mealType,
-        portions,
-        photoUrl: food.photoUrl,
-        items,
-        source: 'food',
-      },
-      dateKey,
-    );
+          }];
+    return saveDraftMealToJournal({
+      name: food.name,
+      mealType,
+      portions,
+      photoUrl: food.photoUrl,
+      items,
+      source: 'food',
+    }, dateKey);
   };
 
-  const saveWaterForDate = (dateKey: string, ml: number) => {
-    setState((prev) => ({
-      ...prev,
-      waterLogs: {
-        ...prev.waterLogs,
-        [dateKey]: Math.max(0, ml),
-      },
-    }));
+  const saveWaterForDate = async (dateKey: string, ml: number): Promise<void> => {
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const amount = Math.max(0, Math.min(20000, Math.round(ml)));
+    const { error } = await client.from('water_logs').upsert({
+      user_id: user.id,
+      log_date: dateKey,
+      consumed_ml: amount,
+    }, { onConflict: 'user_id,log_date' });
+    if (error) throw error;
+    setState((prev) => ({ ...prev, waterLogs: { ...prev.waterLogs, [dateKey]: amount } }));
   };
 
-  const addWeightEntry = (weightKg: number, dateKey = toLocalDateKey()) => {
+  const addWeightEntry = async (weightKg: number, dateKey = toLocalDateKey()): Promise<void> => {
+    const client = getSupabaseClient();
+    const user = await requireCurrentUser(client);
+    const amount = Math.round(weightKg * 10) / 10;
+    const { error } = await client.from('weight_logs').upsert({
+      user_id: user.id,
+      log_date: dateKey,
+      weight_kg: amount,
+    }, { onConflict: 'user_id,log_date' });
+    if (error) throw error;
+
+    const isToday = dateKey === toLocalDateKey();
+    if (isToday) {
+      const { error: profileError } = await client.from('profiles')
+        .update({ current_weight_kg: amount }).eq('id', user.id);
+      if (profileError) throw profileError;
+    }
     setState((prev) => {
-      const filtered = prev.weightLogs.filter((w) => w.date !== dateKey);
-      const nextLogs = [...filtered, { id: crypto.randomUUID(), date: dateKey, weightKg }].sort(
-        (a, b) => a.date.localeCompare(b.date),
-      );
+      const filtered = prev.weightLogs.filter((entry) => entry.date !== dateKey);
+      const nextLogs = [...filtered, { id: `${user.id}-${dateKey}`, date: dateKey, weightKg: amount }]
+        .sort((a, b) => a.date.localeCompare(b.date));
       return {
         ...prev,
         weightLogs: nextLogs,
-        profile: prev.profile ? { ...prev.profile, currentWeightKg: weightKg } : prev.profile,
+        profile: isToday && prev.profile ? { ...prev.profile, currentWeightKg: amount } : prev.profile,
       };
     });
   };
