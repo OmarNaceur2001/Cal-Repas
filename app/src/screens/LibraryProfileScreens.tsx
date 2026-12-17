@@ -222,11 +222,28 @@ export function PrivacyScreen() {
 export function PaywallScreen() {
   const navigate = useNavigate();
   return <MobileShell className="px-5 py-6 gap-4"><HeaderBar title="CalRepas+" />
-    <section className={cardClass + ' flex flex-col items-center text-center gap-3 py-8'}><div className="w-16 h-16 rounded-full bg-accent-soft text-on-accent flex items-center justify-center"><Crown className="w-8 h-8" /></div><h2 className="text-headline-md text-ink">Passe à CalRepas+</h2><p className="text-body-md text-ink-muted">Découvre les offres premium lorsque les achats intégrés seront configurés.</p><div className="w-full rounded-xl bg-surface-low p-4 text-left"><p className="text-title-md text-ink">Abonnement indisponible</p><p className="text-label-md text-ink-muted mt-1">Les prix et les achats doivent être chargés depuis Google Play / RevenueCat. Aucun tarif fictif ni achat simulé n’est affiché.</p></div><button type="button" onClick={() => navigate('/confidentialite')} className="text-label-md text-ink underline">Confidentialité</button></section>
+    <section className={cardClass + ' flex flex-col items-center text-center gap-3 py-8'}><div className="w-16 h-16 rounded-full bg-accent-soft text-on-accent flex items-center justify-center"><Crown className="w-8 h-8" /></div><h2 className="text-headline-md text-ink">Passe à CalRepas+</h2><p className="text-body-md text-ink-muted">Découvre les offres premium lorsque les achats intégrés seront configurés.</p><div className="w-full rounded-xl bg-surface-low p-4 text-left"><p className="text-title-md text-ink">Abonnement indisponible</p><p className="text-label-md text-ink-muted mt-1">Les prix et les achats doivent être chargés depuis Google Play / RevenueCat. Aucun tarif fictif ni achat simulé n’est affiché.</p></div><div className="flex flex-wrap justify-center gap-4"><button type="button" onClick={() => navigate('/conditions')} className="text-label-md text-ink underline">Conditions d’utilisation</button><button type="button" onClick={() => navigate('/confidentialite')} className="text-label-md text-ink underline">Confidentialité</button></div></section>
     <PageButton onClick={() => navigate(-1)}><ArrowLeft className="w-4 h-4" />Retour</PageButton>
   </MobileShell>;
 }
 
 export function AccountDeletionPage() {
   return <MobileShell className="px-5 py-8 gap-4"><div className="flex items-center gap-2"><ShieldCheck className="w-7 h-7 text-ink" /><span className="text-headline-sm text-ink">CalRepas</span></div><h1 className="text-headline-lg-mobile text-ink">Suppression de compte et des données</h1><section className={cardClass + ' flex flex-col gap-3'}><p className="text-body-md text-ink-muted">Cette page décrit la procédure de suppression prévue pour CalRepas. La suppression du compte serveur n’est pas encore activée dans cette version.</p><h2 className="text-title-lg text-ink">Depuis l’application</h2><p className="text-body-md text-ink-muted">Ouvre Profil → Paramètres → Supprimer mes données locales. Cette action supprime les informations conservées dans le navigateur de cet appareil.</p><h2 className="text-title-lg text-ink">Données serveur</h2><p className="text-body-md text-ink-muted">La suppression des profils, repas, photos et identifiants hébergés sera disponible après l’intégration de l’authentification et du backend. Cette page ne prétend pas qu’une demande serveur est actuellement traitée.</p><h2 className="text-title-lg text-ink">Abonnements</h2><p className="text-body-md text-ink-muted">La suppression d’un compte ne résilie pas automatiquement un abonnement Google Play. Celui-ci doit être annulé séparément dans les paramètres Google Play.</p></section></MobileShell>;
+}
+
+
+export function TermsScreen() {
+  return <MobileShell className="px-5 py-6 gap-4"><HeaderBar title="Conditions d’utilisation" />
+    <section className={cardClass + ' flex flex-col gap-3'}>
+      <p className="text-label-md text-ink-muted">Document provisoire — à valider juridiquement avant publication.</p>
+      <h2 className="text-title-lg text-ink">Utilisation de l’application</h2>
+      <p className="text-body-md text-ink-muted">CalRepas est un outil d’aide au suivi alimentaire et nutritionnel. Tu restes responsable des informations saisies et des décisions prises à partir des résultats affichés.</p>
+      <h2 className="text-title-lg text-ink">Estimations nutritionnelles</h2>
+      <p className="text-body-md text-ink-muted">Les calories et macronutriments peuvent être approximatifs. Ils ne constituent pas un diagnostic, une prescription ni un avis médical. Consulte un professionnel de santé pour toute question médicale ou nutritionnelle adaptée à ta situation.</p>
+      <h2 className="text-title-lg text-ink">Disponibilité des fonctionnalités</h2>
+      <p className="text-body-md text-ink-muted">Certaines fonctionnalités présentées dans l’interface, notamment l’analyse IA, la synchronisation serveur et les abonnements, ne sont pas encore activées dans cette version de démonstration.</p>
+      <h2 className="text-title-lg text-ink">Données personnelles</h2>
+      <p className="text-body-md text-ink-muted">Consulte la politique de confidentialité pour comprendre le stockage des données dans la version actuelle et les traitements qui seront activés ultérieurement.</p>
+    </section>
+  </MobileShell>;
 }
