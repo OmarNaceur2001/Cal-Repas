@@ -184,7 +184,7 @@ iOS doit être généré et compilé sur macOS avec Xcode :
 
 ~~~bash
 cd app
-npx cap add ios
+npx cap add ios --packagemanager CocoaPods
 npx cap sync ios
 ~~~
 
@@ -206,7 +206,7 @@ Puis exécute npx cap sync android.
 
 ### Permissions iOS
 
-Après npx cap add ios, ouvre app/ios/App/App/Info.plist et ajoute dans le dictionnaire racine :
+Après npx cap add ios --packagemanager CocoaPods, ouvre app/ios/App/Podfile et vérifie que la cible minimale est platform :ios, '15.5'. Ouvre ensuite app/ios/App/App/Info.plist et ajoute dans le dictionnaire racine :
 
 ~~~xml
 <key>NSCameraUsageDescription</key>
