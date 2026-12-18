@@ -44,6 +44,11 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function fail(error: string, code: string, status: number) {
+  console.error(`[analyze-meal:${code}]`, { status, error });
+  return json({ error, code }, status);
+}
+
 function parseImageDataUrl(value: string) {
   const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(value);
   if (!match) throw new Error('La photo doit être au format JPEG, PNG ou WebP.');
@@ -73,10 +78,10 @@ function getSupabaseKeys() {
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+  if (request.method !== 'POST') return fail('Method not allowed.', 'METHOD_NOT_ALLOWED', 405);
 
   const authorization = request.headers.get('Authorization');
-  if (!authorization?.startsWith('Bearer ')) return json({ error: 'Authentication required.' }, 401);
+  if (!authorization?.startsWith('Bearer ')) return fail('Authentication required.', 'AUTH_REQUIRED', 401);
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const { anonKey, serviceRoleKey } = getSupabaseKeys();
@@ -84,7 +89,7 @@ Deno.serve(async (request) => {
   const model = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
 
   if (!supabaseUrl || !anonKey || !serviceRoleKey || !geminiApiKey) {
-    return json({ error: 'The server is missing a required secret. Configure Supabase and GEMINI_API_KEY.' }, 500);
+    return fail('The server is missing a required secret. Configure Supabase and GEMINI_API_KEY.', 'SERVER_CONFIG_MISSING', 500);
   }
 
   const userClient = createClient(supabaseUrl, anonKey, {
@@ -92,24 +97,24 @@ Deno.serve(async (request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: userData, error: userError } = await userClient.auth.getUser();
-  if (userError || !userData.user) return json({ error: 'Invalid or expired session.' }, 401);
+  if (userError || !userData.user) return fail('Invalid or expired session.', 'INVALID_SESSION', 401);
 
   let parsedRequest: z.infer<typeof requestSchema>;
   try {
     const textBody = await request.text();
-    if (textBody.length > 6_500_000) return json({ error: 'Request too large.' }, 413);
+    if (textBody.length > 6_500_000) return fail('Request too large.', 'REQUEST_TOO_LARGE', 413);
     parsedRequest = requestSchema.parse(JSON.parse(textBody));
   } catch (error) {
-    return json({ error: error instanceof Error ? error.message : 'Invalid request.' }, 400);
+    return fail(error instanceof Error ? error.message : 'Invalid request.', 'INVALID_REQUEST', 400);
   }
 
   let image: { mimeType: string; data: string } | null = null;
   try {
     if (parsedRequest.imageDataUrl) image = parseImageDataUrl(parsedRequest.imageDataUrl);
   } catch (error) {
-    return json({ error: error instanceof Error ? error.message : 'Invalid image.' }, 400);
+    return fail(error instanceof Error ? error.message : 'Invalid image.', 'INVALID_IMAGE', 400);
   }
-  if (!image && !parsedRequest.text) return json({ error: 'Provide a meal photo or description.' }, 400);
+  if (!image && !parsedRequest.text) return fail('Provide a meal photo or description.', 'MEAL_INPUT_REQUIRED', 400);
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -124,7 +129,7 @@ Deno.serve(async (request) => {
     .limit(1)
     .maybeSingle();
 
-  if (subscriptionError) return json({ error: 'Unable to verify subscription status.' }, 500);
+  if (subscriptionError) return fail('Unable to verify subscription status.', 'SUBSCRIPTION_CHECK_FAILED', 500);
   const premium = Boolean(
     subscription &&
     (!subscription.current_period_end || new Date(subscription.current_period_end).getTime() > Date.now()),
@@ -146,12 +151,9 @@ Deno.serve(async (request) => {
     .eq('user_id', userData.user.id)
     .eq('success', true)
     .gte('created_at', startOfDay.toISOString());
-  if (usageReadError) return json({ error: 'Unable to verify AI usage.' }, 500);
+  if (usageReadError) return fail('Unable to verify AI usage.', 'AI_USAGE_CHECK_FAILED', 500);
   if ((count ?? 0) >= dailyLimit) {
-    return json({
-      code: 'AI_QUOTA_EXHAUSTED',
-      error: `Daily AI analysis limit (${dailyLimit}) reached.`,
-    }, 429);
+    return fail(`Daily AI analysis limit (${dailyLimit}) reached.`, 'AI_QUOTA_EXHAUSTED', 429);
   }
 
   const prompt = [
@@ -226,7 +228,7 @@ Deno.serve(async (request) => {
     if (!geminiResponse.ok) {
       const failure = await geminiResponse.text();
       console.error('Gemini API error:', geminiResponse.status, failure.slice(0, 1200));
-      return json({ error: 'Gemini could not analyse this meal. Try again with a clearer photo or description.' }, 502);
+      return fail('Gemini could not analyse this meal. Try again with a clearer photo or description.', 'GEMINI_API_ERROR', 502);
     }
 
     const geminiBody = await geminiResponse.json();
@@ -235,19 +237,19 @@ Deno.serve(async (request) => {
       .join('')
       .trim();
 
-    if (!responseText) return json({ error: 'Gemini returned an empty result.' }, 502);
+    if (!responseText) {\n      console.error('Gemini returned no candidate text:', JSON.stringify(geminiBody).slice(0, 1600));\n      return fail('Gemini returned an empty result. Check the photo or description and retry.', 'GEMINI_EMPTY_RESPONSE', 502);\n    }
 
     let decoded: unknown;
     try {
       decoded = JSON.parse(responseText.replace(/^\u0060\u0060\u0060(?:json)?\s*|\s*\u0060\u0060\u0060$/g, ''));
     } catch {
-      return json({ error: 'Gemini returned invalid JSON. Please retry.' }, 502);
+      return fail('Gemini returned invalid JSON. Please retry.', 'GEMINI_INVALID_JSON', 502);
     }
 
     const result = responseSchema.safeParse(decoded);
     if (!result.success) {
       console.error('Gemini response validation failed:', result.error.flatten());
-      return json({ error: 'Gemini returned an invalid nutrition result. Please retry.' }, 502);
+      return fail('Gemini returned an invalid nutrition result. Please retry.', 'GEMINI_INVALID_RESULT', 502);
     }
 
     const { error: usageError } = await admin.from('ai_usage').insert({
@@ -258,16 +260,16 @@ Deno.serve(async (request) => {
     });
     if (usageError) {
       console.error('AI usage could not be recorded:', usageError.message);
-      return json({ error: 'The analysis could not be saved. Please retry.' }, 503);
+      return fail('The analysis could not be saved. Please retry.', 'AI_USAGE_WRITE_FAILED', 503);
     }
 
     return json(result.data);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
-      return json({ error: 'The analysis timed out. Please retry.' }, 504);
+      return fail('The analysis timed out. Please retry.', 'GEMINI_TIMEOUT', 504);
     }
     console.error('analyze-meal failed:', error);
-    return json({ error: 'The analysis service is temporarily unavailable.' }, 502);
+    return fail('The analysis service is temporarily unavailable.', 'ANALYSIS_UNAVAILABLE', 502);
   } finally {
     clearTimeout(timeout);
   }
