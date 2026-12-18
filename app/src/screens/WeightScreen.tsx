@@ -12,6 +12,7 @@ export function WeightScreen() {
   const [weightInput, setWeightInput] = useState('');
   const [dateInput, setDateInput] = useState(toLocalDateKey());
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const logs = state.weightLogs;
   const currentKg = logs[logs.length - 1]?.weightKg ?? state.profile?.currentWeightKg ?? null;
@@ -45,15 +46,23 @@ export function WeightScreen() {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const val = Number(weightInput);
     if (!Number.isFinite(val) || val < 30 || val > 300) {
       setError('Indique un poids valide entre 30 et 300 kg.');
       return;
     }
-    addWeightEntry(Math.round(val * 10) / 10, dateInput);
-    setModalOpen(false);
+    setSaving(true);
+    setError(null);
+    try {
+      await addWeightEntry(Math.round(val * 10) / 10, dateInput);
+      setModalOpen(false);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer cette pesée.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -215,9 +224,10 @@ export function WeightScreen() {
 
             <button
               type="submit"
+              disabled={saving}
               className="w-full min-h-[50px] rounded-full bg-primary text-on-primary text-label-lg"
             >
-              Enregistrer
+              {saving ? 'Enregistrement…' : 'Enregistrer'}
             </button>
           </form>
         </div>

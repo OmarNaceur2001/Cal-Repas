@@ -6,18 +6,19 @@ import { useAppState } from '../context/AppStateContext';
 
 export function SplashScreen() {
   const navigate = useNavigate();
-  const { state } = useAppState();
+  const { state, authReady } = useAppState();
 
   useEffect(() => {
+    if (!authReady) return;
     const timer = window.setTimeout(() => {
       if (state.isAuthenticated) {
-        navigate('/accueil', { replace: true });
+        navigate(state.profile ? '/accueil' : '/onboarding/profil', { replace: true });
       } else {
         navigate('/bienvenue', { replace: true });
       }
-    }, 650);
+    }, 250);
     return () => window.clearTimeout(timer);
-  }, [navigate, state.isAuthenticated]);
+  }, [navigate, state.isAuthenticated, state.profile, authReady]);
 
   return (
     <MobileShell className="px-6 py-8 justify-between items-center">

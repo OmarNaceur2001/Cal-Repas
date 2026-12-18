@@ -30,6 +30,8 @@ export function FoodsScreen() {
   const [selected, setSelected] = useState<{ kind: 'food'; item: FoodItem } | { kind: 'meal'; item: Meal } | null>(null);
   const [mealType, setMealType] = useState<MealType>('lunch');
   const [portions, setPortions] = useState('1');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [savingJournal, setSavingJournal] = useState(false);
 
   const filteredFoods = useMemo(() => state.foods.filter((food) => food.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))), [state.foods, search]);
   const filteredMeals = useMemo(() => state.meals.filter((meal) => meal.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))), [state.meals, search]);
@@ -50,6 +52,7 @@ export function FoodsScreen() {
         <div className="p-1 rounded-full bg-surface-low grid grid-cols-3 gap-1">
           {([{ id: 'favorites', label: 'Favoris' }, { id: 'recent', label: 'Récents' }, { id: 'mine', label: 'Mes aliments' }] as const).map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`min-h-10 rounded-full text-label-md ${tab === item.id ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'}`}>{item.label}</button>)}
         </div>
+        {actionError && <p role="alert" className="text-label-md text-error">{actionError}</p>}
         {foods.length === 0 && meals.length === 0 ? (
           <section className={cardClass + ' py-10 text-center flex flex-col items-center gap-2'}>
             <Utensils className="w-9 h-9 text-ink-muted" />
@@ -62,13 +65,13 @@ export function FoodsScreen() {
             {foods.map((food) => <article key={food.id} className={cardClass + ' flex items-center gap-3'}>
               <div className="w-12 h-12 rounded-xl bg-surface-low flex items-center justify-center overflow-hidden shrink-0">{food.photoUrl ? <img src={food.photoUrl} alt="" className="w-full h-full object-cover" /> : <Utensils className="w-5 h-5 text-ink-muted" />}</div>
               <button type="button" onClick={() => { setSelected({ kind: 'food', item: food }); setPortions('1'); }} className="min-w-0 flex-1 text-left"><p className="text-title-md text-ink truncate">{food.name}</p><p className="text-label-md text-ink-muted">{food.isRecipe ? 'Recette' : 'Aliment'} · {formatNumberFr(food.kcal)} kcal / portion</p></button>
-              <button type="button" onClick={() => toggleFoodFavorite(food.id)} aria-label="Retirer des favoris" className="p-2 text-macro-protein"><Heart className="w-5 h-5" fill={food.isFavorite ? 'currentColor' : 'none'} /></button>
+              <button type="button" onClick={() => void toggleFoodFavorite(food.id).catch((error) => setActionError(error instanceof Error ? error.message : 'Impossible de modifier le favori.'))} aria-label="Retirer des favoris" className="p-2 text-macro-protein"><Heart className="w-5 h-5" fill={food.isFavorite ? 'currentColor' : 'none'} /></button>
               {tab === 'mine' && <button type="button" onClick={() => navigate(`/aliments/nouveau?id=${encodeURIComponent(food.id)}`)} className="p-2 text-ink-muted" aria-label="Modifier"><SlidersHorizontal className="w-5 h-5" /></button>}
             </article>)}
             {meals.map((meal) => { const total = computeMealTotals(meal.items, meal.portions); return <article key={meal.id} className={cardClass + ' flex items-center gap-3'}>
               <div className="w-12 h-12 rounded-xl bg-surface-low flex items-center justify-center overflow-hidden shrink-0">{meal.photoUrl ? <img src={meal.photoUrl} alt="" className="w-full h-full object-cover" /> : <Utensils className="w-5 h-5 text-ink-muted" />}</div>
               <button type="button" onClick={() => navigate(`/repas/${meal.id}`)} className="min-w-0 flex-1 text-left"><p className="text-title-md text-ink truncate">{meal.name}</p><p className="text-label-md text-ink-muted">{formatShortFrenchDate(meal.date)} · {formatNumberFr(total.kcal)} kcal</p></button>
-              {tab === 'favorites' && <button type="button" onClick={() => toggleMealFavorite(meal.id)} aria-label="Retirer des favoris" className="p-2 text-macro-protein"><Heart className="w-5 h-5" fill="currentColor" /></button>}
+              {tab === 'favorites' && <button type="button" onClick={() => void toggleMealFavorite(meal.id).catch((error) => setActionError(error instanceof Error ? error.message : 'Impossible de modifier le favori.'))} aria-label="Retirer des favoris" className="p-2 text-macro-protein"><Heart className="w-5 h-5" fill="currentColor" /></button>}
             </article>; })}
           </div>
         )}
@@ -79,16 +82,31 @@ export function FoodsScreen() {
           <p className="text-title-md text-ink">{selected.item.name}</p>
           {selected.kind === 'food' && <label className="flex flex-col gap-1"><span className="text-label-md text-ink">Nombre de portions</span><input type="number" min="0.25" max="20" step="0.25" value={portions} onChange={(e) => setPortions(e.target.value)} className={fieldClass} /></label>}
           <label className="flex flex-col gap-1"><span className="text-label-md text-ink">Type de repas</span><select value={mealType} onChange={(e) => setMealType(e.target.value as MealType)} className={fieldClass}>{mealTypes.map((type) => <option key={type} value={type}>{MEAL_TYPE_LABELS[type]}</option>)}</select></label>
-          <button type="button" onClick={() => {
+          <button type="button" disabled={savingJournal} onClick={async () => {
+            if (savingJournal) return;
             if (selected.kind === 'food') {
               const count = Number(portions);
-              if (!Number.isFinite(count) || count <= 0 || count > 20) return;
-              logFoodToJournal(selected.item, count, mealType);
-            } else {
-              saveDraftMealToJournal({ name: selected.item.name, mealType, portions: selected.item.portions, photoUrl: selected.item.photoUrl, items: selected.item.items, source: 'food', isFavorite: selected.item.isFavorite });
+              if (!Number.isFinite(count) || count <= 0 || count > 20) {
+                setActionError('Indique un nombre de portions valide.');
+                return;
+              }
             }
-            setSelected(null);
-          }} className="w-full min-h-12 rounded-full bg-primary text-on-primary text-label-lg">Ajouter au journal</button>
+            setSavingJournal(true);
+            setActionError(null);
+            try {
+              if (selected.kind === 'food') {
+                const count = Number(portions);
+                await logFoodToJournal(selected.item, count, mealType);
+              } else {
+                await saveDraftMealToJournal({ name: selected.item.name, mealType, portions: selected.item.portions, photoUrl: selected.item.photoUrl, items: selected.item.items, source: 'food', isFavorite: selected.item.isFavorite });
+              }
+              setSelected(null);
+            } catch (error) {
+              setActionError(error instanceof Error ? error.message : 'Impossible d’ajouter ce repas.');
+            } finally {
+              setSavingJournal(false);
+            }
+          }} className="w-full min-h-12 rounded-full bg-primary text-on-primary text-label-lg">{savingJournal ? 'Enregistrement…' : 'Ajouter au journal'}</button>
           <button type="button" onClick={() => setSelected(null)} className="w-full min-h-12 rounded-full bg-surface-low text-ink">Annuler</button>
         </div>
       </div>}
@@ -117,6 +135,7 @@ export function FoodEditorScreen() {
   const [ingredientProtein, setIngredientProtein] = useState('');
   const [ingredientFat, setIngredientFat] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const recipeTotals = computeMealTotals(ingredients);
@@ -126,15 +145,23 @@ export function FoodEditorScreen() {
     setIngredients((prev) => [...prev, { id: crypto.randomUUID(), name: ingredientName.trim(), grams: Number(ingredientGrams), per100g: { kcal: Number(ingredientKcal), carbs: Number(ingredientCarbs), protein: Number(ingredientProtein), fat: Number(ingredientFat) } }]);
     setIngredientName(''); setIngredientGrams('100'); setIngredientKcal(''); setIngredientCarbs(''); setIngredientProtein(''); setIngredientFat(''); setError('');
   };
-  const handleSave = (e: FormEvent) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     const grams = Number(servingGrams);
     if (!name.trim() || !validNumber(servingGrams) || grams <= 0) { setError('Indique un nom et une portion valide.'); return; }
     if (isRecipe && ingredients.length === 0) { setError('Ajoute au moins un ingrédient à la recette.'); return; }
     if (!isRecipe && ![kcal, carbs, protein, fat].every(validNumber)) { setError('Renseigne les calories et les trois macronutriments.'); return; }
     const totals = isRecipe ? recipeTotals : { kcal: Number(kcal), carbs: Number(carbs), protein: Number(protein), fat: Number(fat) };
-    saveFood({ ...(existing ? { id: existing.id, isFavorite: existing.isFavorite } : {}), name: name.trim(), isRecipe, servingLabel: servingLabel.trim() || `${grams} g`, servingGrams: grams, kcal: totals.kcal, carbsG: totals.carbs, proteinG: totals.protein, fatG: totals.fat, ...(isRecipe ? { ingredients } : {}) });
-    navigate('/aliments', { replace: true });
+    setSaving(true);
+    setError('');
+    try {
+      await saveFood({ ...(existing ? { id: existing.id, isFavorite: existing.isFavorite } : {}), name: name.trim(), isRecipe, servingLabel: servingLabel.trim() || `${grams} g`, servingGrams: grams, kcal: totals.kcal, carbsG: totals.carbs, proteinG: totals.protein, fatG: totals.fat, ...(isRecipe ? { ingredients } : {}) });
+      navigate('/aliments', { replace: true });
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer cet aliment.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return <MobileShell className="px-5 py-6 gap-4">
@@ -146,16 +173,18 @@ export function FoodEditorScreen() {
       <label className="flex flex-col gap-1"><span className="text-label-md text-ink">Poids de la portion (g)</span><input type="number" min="1" step="1" value={servingGrams} onChange={(e) => setServingGrams(e.target.value)} className={fieldClass} /></label>
       {!isRecipe ? <section className={cardClass + ' flex flex-col gap-3'}><h2 className="text-title-lg text-ink">Valeurs nutritionnelles par portion</h2>{[{ label: 'Calories (kcal)', value: kcal, set: setKcal }, { label: 'Glucides (g)', value: carbs, set: setCarbs }, { label: 'Protéines (g)', value: protein, set: setProtein }, { label: 'Lipides (g)', value: fat, set: setFat }].map((item) => <label key={item.label} className="flex items-center justify-between gap-3"><span className="text-body-md text-ink">{item.label}</span><input type="number" min="0" step="0.1" value={item.value} onChange={(e) => item.set(e.target.value)} className={fieldClass + ' max-w-[130px] text-right'} /></label>)}</section> : <section className="flex flex-col gap-3"><article className={cardClass}><h2 className="text-title-lg text-ink">Total de la recette</h2><p className="text-headline-md text-ink mt-1">{formatNumberFr(recipeTotals.kcal)} kcal</p><p className="text-label-md text-ink-muted">G {recipeTotals.carbs} g · P {recipeTotals.protein} g · L {recipeTotals.fat} g</p></article><div className={cardClass + ' flex flex-col gap-2'}><h2 className="text-title-lg text-ink">Ingrédients</h2>{ingredients.map((item) => <div key={item.id} className="flex items-center justify-between border-b border-outline-variant py-2"><div><p className="text-title-md text-ink">{item.name}</p><p className="text-label-md text-ink-muted">{item.grams} g</p></div><button type="button" onClick={() => setIngredients((prev) => prev.filter((x) => x.id !== item.id))} aria-label="Supprimer l'ingrédient" className="p-2 text-error"><Trash2 className="w-4 h-4" /></button></div>)}{ingredients.length === 0 && <p className="text-body-md text-ink-muted">Aucun ingrédient ajouté.</p>}</div><div className={cardClass + ' flex flex-col gap-2'}><h3 className="text-title-md text-ink">Ajouter un ingrédient</h3><input value={ingredientName} onChange={(e) => setIngredientName(e.target.value)} placeholder="Nom de l'ingrédient" className={fieldClass} /><div className="grid grid-cols-2 gap-2">{[{ label: 'Grammes', value: ingredientGrams, set: setIngredientGrams }, { label: 'kcal / 100 g', value: ingredientKcal, set: setIngredientKcal }, { label: 'Glucides / 100 g', value: ingredientCarbs, set: setIngredientCarbs }, { label: 'Protéines / 100 g', value: ingredientProtein, set: setIngredientProtein }, { label: 'Lipides / 100 g', value: ingredientFat, set: setIngredientFat }].map((item) => <label key={item.label} className="text-label-md text-ink-muted">{item.label}<input type="number" min="0" step="0.1" value={item.value} onChange={(e) => item.set(e.target.value)} className={fieldClass + ' mt-1'} /></label>)}</div><button type="button" onClick={addIngredient} className="min-h-11 rounded-full bg-surface-low text-ink text-label-lg"><Plus className="w-4 h-4 inline mr-1" />Ajouter</button></div></section>}
       {error && <p role="alert" className="text-label-md text-error">{error}</p>}
-      <button type="submit" className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg">Enregistrer {isRecipe ? 'la recette' : "l'aliment"}</button>
+      <button type="submit" disabled={saving} className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg">{saving ? 'Enregistrement…' : `Enregistrer ${isRecipe ? 'la recette' : "l'aliment"}`}</button>
     </form>
     {existing && <PageButton danger onClick={() => setConfirmDelete(true)}><Trash2 className="w-4 h-4" />Supprimer</PageButton>}
-    <ConfirmModal open={confirmDelete} danger title="Supprimer cet aliment ?" description="Cette action supprimera cet élément de ta bibliothèque locale." confirmLabel="Supprimer" onConfirm={() => { deleteFood(existing!.id); navigate('/aliments', { replace: true }); }} onCancel={() => setConfirmDelete(false)} />
+    <ConfirmModal open={confirmDelete} danger title="Supprimer cet aliment ?" description="Cette action supprimera cet élément de ta bibliothèque." confirmLabel="Supprimer" onConfirm={async () => { try { await deleteFood(existing!.id); navigate('/aliments', { replace: true }); } catch (deleteError) { setError(deleteError instanceof Error ? deleteError.message : 'Impossible de supprimer cet aliment.'); setConfirmDelete(false); } }} onCancel={() => setConfirmDelete(false)} />
   </MobileShell>;
 }
 
 export function ProfileScreen() {
   const navigate = useNavigate();
   const { state, signOut } = useAppState();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const profile = state.profile;
   return <MobileShell showBottomNav><main className="flex-1 px-5 pt-6 pb-8 flex flex-col gap-4">
     <header className="flex items-center justify-between"><h1 className="text-headline-lg-mobile text-ink">Profil</h1><button type="button" onClick={() => navigate('/parametres')} aria-label="Paramètres" className="w-11 h-11 rounded-full bg-surface flex items-center justify-center"><Settings /></button></header>
@@ -167,7 +196,8 @@ export function ProfileScreen() {
       <button type="button" onClick={() => navigate('/abonnement')} className="min-h-[62px] flex items-center gap-3 text-left"><Crown className="w-5 h-5 text-ink-muted" /><span className="flex-1"><span className="block text-title-md text-ink">Abonnement CalRepas+</span><span className="block text-label-md text-ink-muted">Offres et fonctionnalités premium</span></span><ChevronRight className="w-4 h-4 text-ink-muted" /></button>
       <button type="button" onClick={() => navigate('/parametres')} className="min-h-[56px] flex items-center gap-3 text-left"><Settings className="w-5 h-5 text-ink-muted" /><span className="flex-1 text-title-md text-ink">Paramètres de l’application</span><ChevronRight className="w-4 h-4 text-ink-muted" /></button>
     </section>
-    <PageButton onClick={() => { signOut(); navigate('/bienvenue', { replace: true }); }}><LogOut className="w-4 h-4" />Se déconnecter</PageButton>
+    {signOutError && <p role="alert" className="text-label-md text-error">{signOutError}</p>}
+    <PageButton onClick={async () => { if (signingOut) return; setSigningOut(true); setSignOutError(null); try { await signOut(); navigate('/bienvenue', { replace: true }); } catch (error) { setSignOutError(error instanceof Error ? error.message : 'Impossible de se déconnecter.'); } finally { setSigningOut(false); } }}><LogOut className="w-4 h-4" />{signingOut ? 'Déconnexion…' : 'Se déconnecter'}</PageButton>
   </main></MobileShell>;
 }
 
@@ -181,20 +211,29 @@ export function GoalsScreen() {
   const [fat, setFat] = useState(String(profile?.fatG ?? 67));
   const [target, setTarget] = useState(String(profile?.targetWeightKg ?? 65));
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const minKcal = minKcalForSex(profile?.sex ?? 'female');
-  const save = (e: FormEvent) => {
+  const save = async (e: FormEvent) => {
     e.preventDefault();
     const values = [kcal, carbs, protein, fat, target].map(Number);
     if (values.some((v) => !Number.isFinite(v)) || values[0] < minKcal || values[0] > 5000 || values[1] < 50 || values[1] > 400 || values[2] < 50 || values[2] > 250 || values[3] < 20 || values[3] > 150 || values[4] < 30 || values[4] > 300) { setError('Vérifie les valeurs saisies et les limites autorisées.'); return; }
     if (profile && calculateBmi(values[4], profile.heightCm) < 18.5) { setError('Le poids cible donnerait un IMC inférieur à 18,5. Choisis une valeur plus élevée.'); return; }
-    updateProfileGoals({ dailyKcal: Math.round(values[0]), carbsG: Math.round(values[1]), proteinG: Math.round(values[2]), fatG: Math.round(values[3]), targetWeightKg: Math.round(values[4] * 10) / 10 });
-    navigate('/profil');
+    setSaving(true);
+    setError('');
+    try {
+      await updateProfileGoals({ dailyKcal: Math.round(values[0]), carbsG: Math.round(values[1]), proteinG: Math.round(values[2]), fatG: Math.round(values[3]), targetWeightKg: Math.round(values[4] * 10) / 10 });
+      navigate('/profil');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer les objectifs.');
+    } finally {
+      setSaving(false);
+    }
   };
   return <MobileShell className="px-5 py-6 gap-4"><HeaderBar title="Modifier les objectifs" /><form onSubmit={save} className="flex flex-col gap-4">
     {[{ label: 'Objectif calorique', unit: 'kcal', value: kcal, set: setKcal, min: minKcal, max: 5000, step: 50 }, { label: 'Glucides', unit: 'g', value: carbs, set: setCarbs, min: 50, max: 400, step: 5 }, { label: 'Protéines', unit: 'g', value: protein, set: setProtein, min: 50, max: 250, step: 5 }, { label: 'Lipides', unit: 'g', value: fat, set: setFat, min: 20, max: 150, step: 5 }].map((item) => <section key={item.label} className={cardClass + ' flex flex-col gap-3'}><div className="flex items-center justify-between"><label htmlFor={item.label} className="text-title-md text-ink">{item.label}</label><span className="text-label-md text-ink-muted">{item.unit}</span></div><input id={item.label} type="number" min={item.min} max={item.max} step={item.step} value={item.value} onChange={(e) => item.set(e.target.value)} className={fieldClass} /><input aria-label={item.label + ' slider'} type="range" min={item.min} max={item.max} step={item.step} value={Math.min(item.max, Math.max(item.min, Number(item.value) || item.min))} onChange={(e) => item.set(e.target.value)} className="w-full accent-[#2FBF71]" /></section>)}
     <section className={cardClass}><label className="text-title-md text-ink">Poids cible (kg)</label><input type="number" min="30" max="300" step="0.1" value={target} onChange={(e) => setTarget(e.target.value)} className={fieldClass + ' mt-2'} /></section>
     {error && <p role="alert" className="text-label-md text-error">{error}</p>}
-    <button type="submit" className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg">Enregistrer les objectifs</button>
+    <button type="submit" disabled={saving} className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg">{saving ? 'Enregistrement…' : 'Enregistrer les objectifs'}</button>
   </form></MobileShell>;
 }
 
@@ -204,19 +243,33 @@ export function SettingsScreen() {
   const { deleteAccount } = useAppState();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   return <MobileShell className="px-5 py-6 gap-4"><HeaderBar title="Paramètres" />
     <section className={cardClass + ' flex flex-col gap-3'}><h2 className="text-title-lg text-ink">Préférences</h2><div className="flex items-center justify-between"><div><p className="text-title-md text-ink">Unités</p><p className="text-label-md text-ink-muted">Kilogrammes (kg) et centimètres (cm)</p></div><span className="text-label-md text-ink-muted">kg / cm</span></div><div className="flex items-center justify-between"><div><p className="text-title-md text-ink">Langue</p><p className="text-label-md text-ink-muted">Langue de l’application</p></div><span className="text-label-md text-ink-muted">Français</span></div><div className="flex flex-col gap-2"><p className="text-title-md text-ink">Apparence</p><div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-surface-low">{([{ value: 'light', label: 'Clair', icon: Sun }, { value: 'dark', label: 'Sombre', icon: Moon }, { value: 'auto', label: 'Auto', icon: Monitor }] as const).map((item) => <button key={item.value} type="button" onClick={() => setMode(item.value as ThemeMode)} className={`min-h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-label-sm ${mode === item.value ? 'bg-surface shadow-sm text-ink' : 'text-ink-muted'}`}><item.icon className="w-4 h-4" />{item.label}</button>)}</div></div></section>
     <section className={cardClass + ' flex flex-col gap-1'}><h2 className="text-title-lg text-ink mb-1">Informations et confidentialité</h2><button type="button" onClick={() => navigate('/confidentialite')} className="min-h-12 flex items-center justify-between text-left"><span className="text-title-md text-ink">Confidentialité</span><ChevronRight className="w-4 h-4 text-ink-muted" /></button><button type="button" onClick={() => setAboutOpen(true)} className="min-h-12 flex items-center justify-between text-left"><span className="text-title-md text-ink">À propos de CalRepas</span><ChevronRight className="w-4 h-4 text-ink-muted" /></button><button type="button" onClick={() => navigate('/abonnement')} className="min-h-12 flex items-center justify-between text-left"><span className="text-title-md text-ink">Gérer mon abonnement</span><ChevronRight className="w-4 h-4 text-ink-muted" /></button></section>
     <section className={cardClass}><button type="button" onClick={() => navigate('/suppression-compte')} className="min-h-11 text-left text-title-md text-ink underline">Procédure publique de suppression du compte</button></section>
-    <section className={cardClass + ' flex flex-col gap-2'}><h2 className="text-title-lg text-error">Zone sensible</h2><p className="text-body-md text-ink-muted">La suppression ci-dessous efface les données enregistrées localement sur cet appareil. La suppression d’un compte serveur n’est pas encore configurée.</p><PageButton danger onClick={() => setDeleteOpen(true)}><Trash2 className="w-4 h-4" />Supprimer mes données locales</PageButton></section>
-    <ConfirmModal open={deleteOpen} danger title="Supprimer les données locales ?" description="Cette action efface le profil, les repas, les aliments et les suivis conservés dans ce navigateur. Elle ne résilie pas un abonnement externe." confirmLabel="Supprimer les données" onConfirm={() => { deleteAccount(); navigate('/bienvenue', { replace: true }); }} onCancel={() => setDeleteOpen(false)} />
+    <section className={cardClass + ' flex flex-col gap-2'}><h2 className="text-title-lg text-error">Zone sensible</h2><p className="text-body-md text-ink-muted">La suppression efface ton compte et les données associées dans CalRepas. Elle ne résilie pas un abonnement Google Play actif.</p>{deleteError && <p role="alert" className="text-label-md text-error">{deleteError}</p>}<PageButton danger onClick={() => { setDeleteError(null); setDeleteOpen(true); }}><Trash2 className="w-4 h-4" />Supprimer mon compte</PageButton></section>
+    <ConfirmModal open={deleteOpen} danger title="Supprimer définitivement ton compte ?" description="Cette action supprime ton profil, tes repas, tes photos, tes aliments et tes suivis. Elle est irréversible et ne résilie pas un abonnement Google Play." confirmLabel={deleting ? "Suppression…" : "Supprimer mon compte"} onConfirm={async () => { if (deleting) return; setDeleting(true); setDeleteError(null); try { await deleteAccount(); navigate('/bienvenue', { replace: true }); } catch (error) { setDeleteError(error instanceof Error ? error.message : 'Impossible de supprimer le compte.'); setDeleteOpen(false); } finally { setDeleting(false); } }} onCancel={() => { if (!deleting) setDeleteOpen(false); }} />
     {aboutOpen && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"><div className={cardClass + ' w-full max-w-[390px] flex flex-col gap-3'}><div className="flex items-center justify-between"><h2 className="text-headline-sm text-ink">À propos de CalRepas</h2><button type="button" onClick={() => setAboutOpen(false)} aria-label="Fermer"><X /></button></div><p className="text-body-md text-ink-muted">CalRepas aide à suivre les repas, les calories et les macronutriments.</p><p className="text-label-md text-ink-muted">Les valeurs nutritionnelles sont des estimations et ne remplacent pas un avis médical.</p><button type="button" onClick={() => setAboutOpen(false)} className="min-h-11 rounded-full bg-primary text-on-primary">Fermer</button></div></div>}
   </MobileShell>;
 }
 
 export function PrivacyScreen() {
   return <MobileShell className="px-5 py-6 gap-4"><HeaderBar title="Confidentialité" />
-    <section className={cardClass + ' flex flex-col gap-3'}><p className="text-label-md text-ink-muted">Information de confidentialité — version de démonstration</p><h2 className="text-title-lg text-ink">Données utilisées</h2><p className="text-body-md text-ink-muted">Les informations de profil, repas, aliments, poids et hydratation saisies dans cette version sont conservées dans le stockage local du navigateur sur cet appareil.</p><h2 className="text-title-lg text-ink">Photos et intelligence artificielle</h2><p className="text-body-md text-ink-muted">L’analyse réelle des photos par un service IA n’est pas encore reliée dans cette version. Lorsqu’elle sera activée, les photos ne devront être transmises qu’après consentement explicite et selon une politique détaillée du fournisseur.</p><h2 className="text-title-lg text-ink">Services externes</h2><p className="text-body-md text-ink-muted">La connexion Supabase, Open Food Facts, RevenueCat et le stockage serveur ne sont pas encore activés dans cette version de démonstration. Aucun transfert vers ces services ne doit être considéré comme opérationnel.</p><h2 className="text-title-lg text-ink">Suppression</h2><p className="text-body-md text-ink-muted">Tu peux supprimer les données locales depuis Paramètres. La suppression d’un compte distant sera disponible lorsque l’authentification serveur sera intégrée.</p></section>
+    <section className={cardClass + ' flex flex-col gap-3'}>
+      <p className="text-label-md text-ink-muted">Informations sur les données — CalRepas</p>
+      <h2 className="text-title-lg text-ink">Données du compte</h2>
+      <p className="text-body-md text-ink-muted">Lorsque tu utilises un compte connecté, ton profil, tes repas, tes ingrédients, tes aliments, ton hydratation et ton historique de poids sont enregistrés dans Supabase et associés à ton identifiant utilisateur. Les règles de sécurité de la base limitent l’accès aux données de chaque compte.</p>
+      <h2 className="text-title-lg text-ink">Photos et intelligence artificielle</h2>
+      <p className="text-body-md text-ink-muted">Après ton consentement, la photo ou la description d’un repas est envoyée à la fonction serveur CalRepas, puis à Google Gemini pour produire une estimation. La clé Gemini reste sur le serveur et n’est pas intégrée au navigateur. Les portions et valeurs nutritionnelles sont des estimations que tu dois vérifier et corriger.</p>
+      <h2 className="text-title-lg text-ink">Stockage des photos</h2>
+      <p className="text-body-md text-ink-muted">Les photos enregistrées dans ton journal sont placées dans un bucket privé Supabase. L’application utilise des liens temporaires pour les afficher et des règles d’accès liées à ton compte.</p>
+      <h2 className="text-title-lg text-ink">Services externes</h2>
+      <p className="text-body-md text-ink-muted">L’authentification, la base de données et le stockage reposent sur Supabase. L’analyse IA repose sur Google Gemini. Les fonctions qui dépendent de ces services ne seront disponibles qu’après configuration et déploiement du projet correspondant.</p>
+      <h2 className="text-title-lg text-ink">Suppression</h2>
+      <p className="text-body-md text-ink-muted">Tu peux demander la suppression de ton compte depuis Profil → Paramètres. Cette action supprime les données du compte CalRepas et ses photos après le déploiement de la fonction serveur de suppression. Elle ne résilie pas automatiquement un abonnement Google Play.</p>
+    </section>
   </MobileShell>;
 }
 
@@ -229,7 +282,7 @@ export function PaywallScreen() {
 }
 
 export function AccountDeletionPage() {
-  return <MobileShell className="px-5 py-8 gap-4"><div className="flex items-center gap-2"><ShieldCheck className="w-7 h-7 text-ink" /><span className="text-headline-sm text-ink">CalRepas</span></div><h1 className="text-headline-lg-mobile text-ink">Suppression de compte et des données</h1><section className={cardClass + ' flex flex-col gap-3'}><p className="text-body-md text-ink-muted">Cette page décrit la procédure de suppression prévue pour CalRepas. La suppression du compte serveur n’est pas encore activée dans cette version.</p><h2 className="text-title-lg text-ink">Depuis l’application</h2><p className="text-body-md text-ink-muted">Ouvre Profil → Paramètres → Supprimer mes données locales. Cette action supprime les informations conservées dans le navigateur de cet appareil.</p><h2 className="text-title-lg text-ink">Données serveur</h2><p className="text-body-md text-ink-muted">La suppression des profils, repas, photos et identifiants hébergés sera disponible après l’intégration de l’authentification et du backend. Cette page ne prétend pas qu’une demande serveur est actuellement traitée.</p><h2 className="text-title-lg text-ink">Abonnements</h2><p className="text-body-md text-ink-muted">La suppression d’un compte ne résilie pas automatiquement un abonnement Google Play. Celui-ci doit être annulé séparément dans les paramètres Google Play.</p></section></MobileShell>;
+  return <MobileShell className="px-5 py-8 gap-4"><div className="flex items-center gap-2"><ShieldCheck className="w-7 h-7 text-ink" /><span className="text-headline-sm text-ink">CalRepas</span></div><h1 className="text-headline-lg-mobile text-ink">Suppression de compte et des données</h1><section className={cardClass + ' flex flex-col gap-3'}><p className="text-body-md text-ink-muted">La suppression du compte est exécutée par une fonction serveur authentifiée. Elle supprime les données associées dans CalRepas ainsi que les photos du compte.</p><h2 className="text-title-lg text-ink">Depuis l’application</h2><p className="text-body-md text-ink-muted">Ouvre Profil → Paramètres → Supprimer mon compte, puis confirme la suppression définitive.</p><h2 className="text-title-lg text-ink">Données concernées</h2><p className="text-body-md text-ink-muted">Le profil, les repas, les ingrédients, les aliments, les historiques d’hydratation et de poids, les événements d’utilisation IA et les photos associées au compte sont supprimés.</p><h2 className="text-title-lg text-ink">Abonnements</h2><p className="text-body-md text-ink-muted">La suppression de ton compte CalRepas ne résilie pas automatiquement un abonnement Google Play. Celui-ci doit être annulé séparément dans Google Play.</p></section></MobileShell>;
 }
 
 
