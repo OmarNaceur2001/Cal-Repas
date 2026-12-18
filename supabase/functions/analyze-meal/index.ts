@@ -139,7 +139,10 @@ Deno.serve(async (request) => {
     .limit(1)
     .maybeSingle();
 
-  if (subscriptionError) {\n    console.error('Subscription lookup failed:', subscriptionError.message);\n    return fail('Unable to verify subscription status.', 'SUBSCRIPTION_CHECK_FAILED', 500);\n  }
+  if (subscriptionError) {
+    console.error('Subscription lookup failed:', subscriptionError.message);
+    return fail('Unable to verify subscription status.', 'SUBSCRIPTION_CHECK_FAILED', 500);
+  }
   const premium = Boolean(
     subscription &&
     (!subscription.current_period_end || new Date(subscription.current_period_end).getTime() > Date.now()),
@@ -161,7 +164,10 @@ Deno.serve(async (request) => {
     .eq('user_id', userData.user.id)
     .eq('success', true)
     .gte('created_at', startOfDay.toISOString());
-  if (usageReadError) {\n    console.error('AI usage lookup failed:', usageReadError.message);\n    return fail('Unable to verify AI usage.', 'AI_USAGE_CHECK_FAILED', 500);\n  }
+  if (usageReadError) {
+    console.error('AI usage lookup failed:', usageReadError.message);
+    return fail('Unable to verify AI usage.', 'AI_USAGE_CHECK_FAILED', 500);
+  }
   if ((count ?? 0) >= dailyLimit) {
     return fail(`Daily AI analysis limit (${dailyLimit}) reached.`, 'AI_QUOTA_EXHAUSTED', 429);
   }
