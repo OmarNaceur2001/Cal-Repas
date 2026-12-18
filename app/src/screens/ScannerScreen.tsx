@@ -81,7 +81,11 @@ export function ScannerScreen() {
           const cleanup = () => {
             video.removeEventListener('loadedmetadata', onLoadedMetadata);
             video.removeEventListener('error', onError);
-            if (metadataCleanupRef.current === cleanup) metadataCleanupRef.current = null;
+            if (metadataCleanupRef.current === cancel) metadataCleanupRef.current = null;
+          };
+          const cancel = () => {
+            cleanup();
+            resolve();
           };
           const onLoadedMetadata = () => {
             cleanup();
@@ -91,13 +95,10 @@ export function ScannerScreen() {
             cleanup();
             reject(new Error('Impossible de charger l’aperçu de la caméra.'));
           };
-          metadataCleanupRef.current = cleanup;
+          metadataCleanupRef.current = cancel;
           video.addEventListener('loadedmetadata', onLoadedMetadata, { once: true });
           video.addEventListener('error', onError, { once: true });
-          if (requestId !== cameraRequestIdRef.current) {
-            cleanup();
-            resolve();
-          }
+          if (requestId !== cameraRequestIdRef.current) cancel();
         });
       }
 
