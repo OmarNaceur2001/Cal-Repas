@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/AppStateContext';
 import { getSupabaseClient } from '../lib/supabase';
+import { getFunctionErrorMessage } from '../lib/functionError';
 import type { MealType } from '../types/calrepas';
 
 export function AnalysingScreen() {
@@ -66,7 +67,7 @@ export function AnalysingScreen() {
         navigate('/resultat', { replace: true });
       } catch (error) {
         if (cancelled) return;
-        setMessage(error instanceof Error ? error.message : 'Le service IA est indisponible. Réessaie.');
+        setMessage(await getFunctionErrorMessage(error, 'Le service IA est indisponible. Réessaie.'));
         setStatus('network_error');
       }
     };
