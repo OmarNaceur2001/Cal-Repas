@@ -5,6 +5,7 @@ import { HeaderBar } from '../components/HeaderBar';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/AppStateContext';
 import { getSupabaseClient } from '../lib/supabase';
+import { getFunctionErrorMessage } from '../lib/functionError';
 import type { MealType } from '../types/calrepas';
 
 interface SpeechResultLike {
@@ -135,7 +136,7 @@ export function DescribeMealScreen() {
       });
       navigate('/resultat');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible d’estimer ce repas pour le moment.');
+      setError(await getFunctionErrorMessage(err, 'Impossible d’estimer ce repas pour le moment.'));
     } finally {
       setEstimating(false);
     }
