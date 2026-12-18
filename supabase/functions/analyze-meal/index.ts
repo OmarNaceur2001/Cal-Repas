@@ -104,7 +104,10 @@ Deno.serve(async (request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: userData, error: userError } = await userClient.auth.getUser();
-  if (userError || !userData.user) {\n    console.error('analyze-meal authentication failed:', userError?.message ?? 'No user returned');\n    return fail('Invalid or expired session.', 'INVALID_SESSION', 401);\n  }
+  if (userError || !userData.user) {
+    console.error('analyze-meal authentication failed:', userError?.message ?? 'No user returned');
+    return fail('Invalid or expired session.', 'INVALID_SESSION', 401);
+  }
 
   let parsedRequest: z.infer<typeof requestSchema>;
   try {
