@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/AppStateContext';
 import { getSupabaseClient } from '../lib/supabase';
+import { getFunctionErrorMessage } from '../lib/functionError';
 import type { MealType } from '../types/calrepas';
 
 const QUICK_CHIPS = ['+ Sauce ajoutée', 'Portion plus grande', 'Changer un ingrédient'] as const;
@@ -72,7 +73,7 @@ export function CorrectAnalysisScreen() {
       });
       navigate('/resultat');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'La correction IA a échoué. Réessaie.');
+      setError(await getFunctionErrorMessage(err, 'La correction IA a échoué. Réessaie.'));
     } finally {
       setLoading(false);
     }
