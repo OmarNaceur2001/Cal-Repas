@@ -24,6 +24,8 @@ export function ScannerScreen() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const cameraRequestIdRef = useRef(0);
+  const metadataCleanupRef = useRef<(() => void) | null>(null);
 
   const [cameraDenied, setCameraDenied] = useState(false);
   const [cameraMessage, setCameraMessage] = useState<string | null>(null);
@@ -34,9 +36,14 @@ export function ScannerScreen() {
   const isNative = Capacitor.isNativePlatform();
 
   const stopWebCamera = useCallback(() => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraRequestIdRef.current += 1;
+    metadataCleanupRef.current?.();
+    metadataCleanupRef.current = null;
+    const stream = streamRef.current;
     streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
+    stream?.getTracks().forEach((track) => track.stop());
+    const video = videoRef.current;
+    if (video && video.srcObject === stream) video.srcObject = null;
   }, []);
 
   const startWebCamera = useCallback(async () => {
@@ -46,21 +53,86 @@ export function ScannerScreen() {
       return;
     }
 
+    const requestId = ++cameraRequestIdRef.current;
+    let stream: MediaStream | null = null;
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: 'environment' } },
       });
+
+      // React StrictMode can clean up the first mount while getUserMedia is pending.
+      // Never attach a stream that belongs to an obsolete effect/request.
+      if (requestId !== cameraRequestIdRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      const video = videoRef.current;
+      if (!video) throw new Error('La prévisualisation de la caméra est indisponible.');
+
       streamRef.current = stream;
-      if (!videoRef.current) throw new Error('La prévisualisation de la caméra est indisponible.');
-      videoRef.current.srcObject = stream;
-      await videoRef.current.play();
-      setCameraDenied(false);
-      setCameraMessage(null);
+      // Attach this stream once. Reassigning srcObject can interrupt play().
+      if (video.srcObject !== stream) video.srcObject = stream;
+
+      if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
+        await new Promise<void>((resolve, reject) => {
+          const cleanup = () => {
+            video.removeEventListener('loadedmetadata', onLoadedMetadata);
+            video.removeEventListener('error', onError);
+            if (metadataCleanupRef.current === cleanup) metadataCleanupRef.current = null;
+          };
+          const onLoadedMetadata = () => {
+            cleanup();
+            resolve();
+          };
+          const onError = () => {
+            cleanup();
+            reject(new Error('Impossible de charger l’aperçu de la caméra.'));
+          };
+          metadataCleanupRef.current = cleanup;
+          video.addEventListener('loadedmetadata', onLoadedMetadata, { once: true });
+          video.addEventListener('error', onError, { once: true });
+          if (requestId !== cameraRequestIdRef.current) {
+            cleanup();
+            resolve();
+          }
+        });
+      }
+
+      if (requestId !== cameraRequestIdRef.current) return;
+
+      try {
+        await video.play();
+      } catch (playError) {
+        if (playError instanceof DOMException && playError.name === 'AbortError') {
+          // Expected when browser media loading is interrupted during effect cleanup.
+          if (requestId !== cameraRequestIdRef.current) return;
+          console.warn('Camera preview play() was interrupted; the stream remains available.');
+          return;
+        }
+        throw playError;
+      }
+
+      if (requestId === cameraRequestIdRef.current) {
+        setCameraDenied(false);
+        setCameraMessage(null);
+      }
     } catch (error) {
-      stopWebCamera();
-      setCameraDenied(true);
+      if (requestId !== cameraRequestIdRef.current) {
+        stream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      metadataCleanupRef.current?.();
+      metadataCleanupRef.current = null;
+      stream?.getTracks().forEach((track) => track.stop());
+      if (streamRef.current === stream) streamRef.current = null;
+      const video = videoRef.current;
+      if (video && video.srcObject === stream) video.srcObject = null;
+
       const name = error instanceof DOMException ? error.name : '';
+      setCameraDenied(true);
       setCameraMessage(
         name === 'NotAllowedError' || name === 'SecurityError'
           ? 'Autorisation caméra refusée. Autorise la caméra dans les paramètres du navigateur, ou choisis une photo dans la galerie.'
@@ -69,8 +141,7 @@ export function ScannerScreen() {
             : 'Impossible d’ouvrir la caméra. Vérifie les permissions ou choisis une photo depuis la galerie.',
       );
     }
-  }, [stopWebCamera]);
-
+  }, []);
   useEffect(() => {
     if (isNative) return;
     void startWebCamera();
@@ -199,7 +270,6 @@ export function ScannerScreen() {
           ref={videoRef}
           muted
           playsInline
-          autoPlay
           aria-label="Aperçu en direct de la caméra"
           className="absolute inset-0 w-full h-full object-cover opacity-55 pointer-events-none"
         />
