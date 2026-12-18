@@ -1,10 +1,13 @@
-export async function compressImageFile(file: File): Promise<string> {
+export async function compressImageFile(file: File, maxDimension = 1600): Promise<string> {
   const supportedTypes = ['image/jpeg', 'image/png', 'image/webp'];
   if (!supportedTypes.includes(file.type)) {
     throw new Error('Format non pris en charge. Utilise une image JPEG, PNG ou WebP.');
   }
   if (file.size > 15 * 1024 * 1024) {
     throw new Error('La photo dépasse 15 Mo. Choisis une image plus légère.');
+  }
+  if (!Number.isFinite(maxDimension) || maxDimension < 1) {
+    throw new Error('Taille de compression invalide.');
   }
 
   let bitmap: ImageBitmap;
@@ -15,7 +18,6 @@ export async function compressImageFile(file: File): Promise<string> {
   }
 
   try {
-    const maxDimension = 1600;
     const ratio = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
@@ -27,7 +29,7 @@ export async function compressImageFile(file: File): Promise<string> {
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
     if (!blob) throw new Error('Impossible de compresser cette image.');
     if (blob.size > 4 * 1024 * 1024) {
-      throw new Error('La photo reste trop volumineuse après compression. Choisis une image plus petite.');
+      throw new Error('La photo reste trop volumineuse après compression. Choisis une image plus légère.');
     }
 
     return await new Promise<string>((resolve, reject) => {

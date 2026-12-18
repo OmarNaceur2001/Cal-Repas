@@ -167,3 +167,24 @@
 .animate-scan-line {
   animation: scanSweep 2.2s ease-in-out infinite;
 }
+
+
+/* The native ML Kit scanner renders its camera behind the Capacitor WebView.
+   Keep the scanner overlay visible while allowing the camera surface to show through. */
+body.barcode-scanner-active,
+body.barcode-scanner-active #root,
+body.barcode-scanner-active #root > div,
+body.barcode-scanner-active #root > div > div,
+body.barcode-scanner-active .barcode-native-camera-shell,
+body.barcode-scanner-active .barcode-native-camera-stage {
+  background: transparent !important;
+}
+
+body.barcode-scanner-active .barcode-native-camera-shade {
+  background: linear-gradient(
+    to bottom,
+    rgba(26, 28, 31, 0.12),
+    rgba(17, 18, 20, 0.14),
+    rgba(0, 0, 0, 0.2)
+  ) !important;
+}

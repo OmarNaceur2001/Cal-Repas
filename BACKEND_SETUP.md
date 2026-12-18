@@ -153,3 +153,78 @@ Cela valide l'installation reproductible, la compilation frontend, les tests uni
 - Les estimations de portions et de nutrition par image restent approximatives : une image seule ne permet pas de mesurer exactement le poids des aliments.
 
 Aucune intégration externe ne doit être considérée comme validée avant son test dans le vrai projet Supabase et sur le vrai appareil Android.
+
+## Caméra et lecteur de codes-barres
+
+### Implémentation ajoutée
+
+- Web : capture en direct avec getUserMedia, caméra arrière, prévisualisation vidéo, capture JPEG dont le grand côté est limité à 1280 px. Le choix depuis la galerie reste disponible.
+- Capacitor natif : prise de photo avec @capacitor/camera et CameraSource.Camera. Le bouton Galerie utilise CameraSource.Photos.
+- Web barcode : BarcodeDetector lorsqu'il existe, sinon @zxing/browser comme solution de repli.
+- Android/iOS natif : @capacitor-mlkit/barcode-scanning avec caméra arrière et formats EAN/UPC/Code128.
+- Recherche Open Food Facts conservée, avec messages pour produit introuvable ou nutrition incomplète.
+
+### Caméra Web
+
+getUserMedia exige HTTPS ou localhost. Une adresse LAN en HTTP ne suffit généralement pas pour la caméra du navigateur. Sur téléphone, utilise l'application native Capacitor ou une URL HTTPS.
+
+Dans Chrome sur PC : ouvre http://localhost:5173, va sur Scanner un plat, autorise la caméra, vérifie l'aperçu puis appuie sur le déclencheur. Refuse ensuite la permission et vérifie le message d'erreur et le bouton Galerie.
+
+### Générer les projets natifs
+
+Le dépôt contenait une configuration Capacitor mais pas de projets Android/iOS. Après installation des dépendances :
+
+~~~powershell
+cd D:\stitch_calrepas_ai_nutrition_tracker\app
+npx cap add android
+npx cap sync android
+~~~
+
+iOS doit être généré et compilé sur macOS avec Xcode :
+
+~~~bash
+cd app
+npx cap add ios
+npx cap sync ios
+~~~
+
+### Permissions Android
+
+Après npx cap add android, ouvre app/android/app/src/main/AndroidManifest.xml. Ajoute avant <application> :
+
+~~~xml
+<uses-permission android:name="android.permission.CAMERA" />
+~~~
+
+À l'intérieur de <application>, ajoute :
+
+~~~xml
+<meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
+~~~
+
+Puis exécute npx cap sync android.
+
+### Permissions iOS
+
+Après npx cap add ios, ouvre app/ios/App/App/Info.plist et ajoute dans le dictionnaire racine :
+
+~~~xml
+<key>NSCameraUsageDescription</key>
+<string>CalRepas utilise la caméra pour prendre des photos de repas et scanner les codes-barres.</string>
+<key>NSPhotoLibraryUsageDescription</key>
+<string>CalRepas permet de choisir des photos de repas dans la photothèque.</string>
+<key>NSPhotoLibraryAddUsageDescription</key>
+<string>CalRepas peut enregistrer les photos capturées dans la photothèque.</string>
+~~~
+
+Puis exécute npx cap sync ios.
+
+### Test requis sur appareil réel
+
+1. Autorise la caméra sur Chrome localhost.
+2. Prends une photo et vérifie qu'une image arrive à l'écran d'analyse.
+3. Teste un code EAN/UPC connu et un code absent d'Open Food Facts.
+4. Refuse la permission et vérifie les messages d'erreur.
+5. Répète sur Android/iOS natif après génération des projets et synchronisation Capacitor.
+
+Important : ce commit ajoute les plugins natifs et les chemins de code, mais les projets android/ et ios/ n'existaient pas dans le dépôt. Il faut les générer localement, ajouter les permissions ci-dessus et exécuter cap sync avant une compilation native. Aucun appareil physique n'a été testé par cette modification.
