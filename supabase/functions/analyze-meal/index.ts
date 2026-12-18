@@ -237,7 +237,10 @@ Deno.serve(async (request) => {
       .join('')
       .trim();
 
-    if (!responseText) {\n      console.error('Gemini returned no candidate text:', JSON.stringify(geminiBody).slice(0, 1600));\n      return fail('Gemini returned an empty result. Check the photo or description and retry.', 'GEMINI_EMPTY_RESPONSE', 502);\n    }
+    if (!responseText) {
+      console.error('Gemini returned no candidate text:', JSON.stringify(geminiBody).slice(0, 1600));
+      return fail('Gemini returned an empty result. Check the photo or description and retry.', 'GEMINI_EMPTY_RESPONSE', 502);
+    }
 
     let decoded: unknown;
     try {
