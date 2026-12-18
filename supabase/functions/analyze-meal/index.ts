@@ -89,6 +89,13 @@ Deno.serve(async (request) => {
   const model = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash';
 
   if (!supabaseUrl || !anonKey || !serviceRoleKey || !geminiApiKey) {
+    const missing = [
+      !supabaseUrl && 'SUPABASE_URL',
+      !anonKey && 'SUPABASE_PUBLISHABLE_KEYS or SUPABASE_ANON_KEY',
+      !serviceRoleKey && 'SUPABASE_SECRET_KEYS or SUPABASE_SERVICE_ROLE_KEY',
+      !geminiApiKey && 'GEMINI_API_KEY',
+    ].filter(Boolean);
+    console.error('analyze-meal missing server configuration:', missing);
     return fail('The server is missing a required secret. Configure Supabase and GEMINI_API_KEY.', 'SERVER_CONFIG_MISSING', 500);
   }
 
@@ -97,7 +104,7 @@ Deno.serve(async (request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: userData, error: userError } = await userClient.auth.getUser();
-  if (userError || !userData.user) return fail('Invalid or expired session.', 'INVALID_SESSION', 401);
+  if (userError || !userData.user) {\n    console.error('analyze-meal authentication failed:', userError?.message ?? 'No user returned');\n    return fail('Invalid or expired session.', 'INVALID_SESSION', 401);\n  }
 
   let parsedRequest: z.infer<typeof requestSchema>;
   try {
@@ -129,7 +136,7 @@ Deno.serve(async (request) => {
     .limit(1)
     .maybeSingle();
 
-  if (subscriptionError) return fail('Unable to verify subscription status.', 'SUBSCRIPTION_CHECK_FAILED', 500);
+  if (subscriptionError) {\n    console.error('Subscription lookup failed:', subscriptionError.message);\n    return fail('Unable to verify subscription status.', 'SUBSCRIPTION_CHECK_FAILED', 500);\n  }
   const premium = Boolean(
     subscription &&
     (!subscription.current_period_end || new Date(subscription.current_period_end).getTime() > Date.now()),
@@ -151,7 +158,7 @@ Deno.serve(async (request) => {
     .eq('user_id', userData.user.id)
     .eq('success', true)
     .gte('created_at', startOfDay.toISOString());
-  if (usageReadError) return fail('Unable to verify AI usage.', 'AI_USAGE_CHECK_FAILED', 500);
+  if (usageReadError) {\n    console.error('AI usage lookup failed:', usageReadError.message);\n    return fail('Unable to verify AI usage.', 'AI_USAGE_CHECK_FAILED', 500);\n  }
   if ((count ?? 0) >= dailyLimit) {
     return fail(`Daily AI analysis limit (${dailyLimit}) reached.`, 'AI_QUOTA_EXHAUSTED', 429);
   }
