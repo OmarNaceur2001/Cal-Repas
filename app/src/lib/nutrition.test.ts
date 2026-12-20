@@ -62,7 +62,7 @@ describe('nutrition rules', () => {
       [
         { id: 'pasta', name: 'Pasta', grams: 100, count: 3, per100g: { kcal: 175, protein: 5, carbs: 30, fat: 2 } },
         { id: 'dessert', name: 'Dessert', grams: 100, count: 4, per100g: { kcal: 50, protein: 2, carbs: 8, fat: 1 } },
-        { id: 'muffin', name: 'Muffin', grams: 100, count: 5, per100g: { kcal: 100, protein: 3, carbs: 15, fat: 3 } },
+        { id: 'muffin', name: 'Muffin', grams: 100, count: 5, per100g: { kcal: 110, protein: 3, carbs: 15, fat: 3 } },
       ],
       3,
     );
