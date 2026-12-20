@@ -74,7 +74,7 @@ export function MealDetailScreen() {
   };
 
   const handleGramsChange = (itemId: string, val: string) => {
-    const grams = Math.max(0, Number(val) || 0);
+    const grams = Math.max(1, Number(val) || 1);
     void persistMeal({
       ...meal,
       items: meal.items.map((it) => (it.id === itemId ? { ...it, grams } : it)),
