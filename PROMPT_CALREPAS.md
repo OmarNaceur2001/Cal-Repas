@@ -71,8 +71,8 @@ Account deletion removes all rows, photos and the auth user, and tells the user 
 
 ## 7. AI function
 Input: image OR text, plus optional correction. Output, validated with zod:
-{ is_food, meal_name, meal_type, items: [{ name, grams, per_100g: { kcal, protein, carbs, fat } }] }
-The app computes totals itself. Handle non-food, bad JSON, timeouts. Show that values are estimates. Include Tunisian and Maghreb dishes in the test cases.
+{ is_food, meal_name, meal_type, items: [{ name, grams, count, per_100g: { kcal, protein, carbs, fat } }] }
+The app computes totals itself. Handle non-food, bad JSON, timeouts. Show that values are estimates. Include Tunisian and Maghreb dishes in the test cases. Detect count as the number of repeated units visible for each ingredient (for example 3 pasta portions, 4 desserts, 5 muffins); return count: 1 when no reliable repeated-unit count is visible. The app must calculate totals from each item's count and must never apply a meal-wide portions multiplier.
 
 ## 8. Nutrition rules
 Mifflin-St Jeor x 1.2 / 1.375 / 1.55 / 1.725. Loss about -500 kcal, gain about +300. Macros about 40/30/30 (more protein when losing). Never below 1200 kcal (women) or 1500 (men). Never faster than 0.75 kg per week. Users must be 18+. Refuse a target weight with BMI under 18.5. Add unit tests.
