@@ -57,19 +57,24 @@ describe('nutrition rules', () => {
     expect(calculateBmi(60, 170)).toBeGreaterThanOrEqual(18.5);
   });
 
-  it('computes meal totals from ingredient per_100g values and portions', () => {
+  it('uses each ingredient count and never multiplies the whole meal by legacy portions', () => {
     const totals = computeMealTotals(
       [
-        {
-          id: '1',
-          name: 'Poulet',
-          grams: 150,
-          per100g: { kcal: 165, protein: 31, carbs: 0, fat: 3.6 },
-        },
+        { id: 'pasta', name: 'Pasta', grams: 100, count: 3, per100g: { kcal: 175, protein: 5, carbs: 30, fat: 2 } },
+        { id: 'dessert', name: 'Dessert', grams: 100, count: 4, per100g: { kcal: 50, protein: 2, carbs: 8, fat: 1 } },
+        { id: 'muffin', name: 'Muffin', grams: 100, count: 5, per100g: { kcal: 100, protein: 3, carbs: 15, fat: 3 } },
       ],
-      2,
+      3,
     );
-    expect(totals.kcal).toBe(495);
-    expect(totals.protein).toBe(93);
+    expect(totals.kcal).toBe(1275);
+    expect(totals.protein).toBe(38);
+  });
+
+  it('defaults missing ingredient count to one for older saved meals', () => {
+    const totals = computeMealTotals([
+      { id: 'legacy', name: 'Legacy food', grams: 150, per100g: { kcal: 165, protein: 31, carbs: 0, fat: 3.6 } },
+    ]);
+    expect(totals.kcal).toBe(248);
+    expect(totals.protein).toBe(46.5);
   });
 });
