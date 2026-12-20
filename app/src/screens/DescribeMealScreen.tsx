@@ -109,7 +109,7 @@ export function DescribeMealScreen() {
         is_food?: boolean;
         meal_name?: string;
         meal_type?: string;
-        items?: Array<{ name: string; grams: number; per_100g: { kcal: number; protein: number; carbs: number; fat: number } }>;
+        items?: Array<{ name: string; grams: number; count?: number; per_100g: { kcal: number; protein: number; carbs: number; fat: number } }>;
         error?: string;
       };
       if (result.error) throw new Error(result.error);
@@ -125,6 +125,7 @@ export function DescribeMealScreen() {
           id: crypto.randomUUID(),
           name: item.name,
           grams: item.grams,
+          count: Math.max(1, Math.floor(item.count ?? 1)),
           per100g: {
             kcal: item.per_100g.kcal,
             protein: item.per_100g.protein,
