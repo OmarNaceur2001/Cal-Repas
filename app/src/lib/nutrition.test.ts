@@ -58,16 +58,18 @@ describe('nutrition rules', () => {
   });
 
   it('uses each ingredient count and never multiplies the whole meal by legacy portions', () => {
-    const totals = computeMealTotals(
-      [
-        { id: 'pasta', name: 'Pasta', grams: 100, count: 3, per100g: { kcal: 175, protein: 5, carbs: 30, fat: 2 } },
-        { id: 'dessert', name: 'Dessert', grams: 100, count: 4, per100g: { kcal: 50, protein: 2, carbs: 8, fat: 1 } },
-        { id: 'muffin', name: 'Muffin', grams: 100, count: 5, per100g: { kcal: 110, protein: 3, carbs: 15, fat: 3 } },
-      ],
-      3,
-    );
-    expect(totals.kcal).toBe(1275);
-    expect(totals.protein).toBe(38);
+    const items = [
+      { id: 'pasta', name: 'Pasta', grams: 100, count: 3, per100g: { kcal: 525, protein: 5, carbs: 30, fat: 2 } },
+      { id: 'dessert', name: 'Dessert', grams: 100, count: 4, per100g: { kcal: 250, protein: 2, carbs: 8, fat: 1 } },
+      { id: 'muffin', name: 'Muffin', grams: 100, count: 5, per100g: { kcal: 500, protein: 3, carbs: 15, fat: 3 } },
+    ];
+
+    const allSingle = computeMealTotals(items.map((item) => ({ ...item, count: 1 })), 3);
+    expect(allSingle.kcal).toBe(1275);
+
+    const counted = computeMealTotals(items, 3);
+    expect(counted.kcal).toBe(5075);
+    expect(counted.protein).toBe(38);
   });
 
   it('defaults missing ingredient count to one for older saved meals', () => {
