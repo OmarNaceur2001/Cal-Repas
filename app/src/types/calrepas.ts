@@ -46,7 +46,10 @@ export interface MacrosPer100g {
 export interface MealItem {
   id: string;
   name: string;
+  /** Weight of one unit in grams. */
   grams: number;
+  /** Number of units for this ingredient. Older saved meals default to one. */
+  count?: number;
   per100g: MacrosPer100g;
 }
 
@@ -56,6 +59,7 @@ export interface Meal {
   mealType: MealType;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm
+  /** Legacy field retained for old saved data; nutrition is calculated per ingredient count. */
   portions: number;
   photoUrl?: string;
   items: MealItem[];
