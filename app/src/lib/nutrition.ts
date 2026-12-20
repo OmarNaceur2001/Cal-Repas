@@ -67,56 +67,41 @@ export function calculateDailyPlan(params: {
 }): DailyPlanResult {
   const bmr = calculateBmr(params.sex, params.currentWeightKg, params.heightCm, params.age);
   const tdee = bmr * ACTIVITY_MULTIPLIERS[params.activityLevel];
-
-  // Max safe daily change corresponds to 0.75 kg/week (~825 kcal/day at 7700 kcal/kg)
-  const maxSafeDelta = Math.round((0.75 * 7700) / 7); // 825 kcal
+  const maxSafeDelta = Math.round((0.75 * 7700) / 7);
   let rawKcal = tdee;
-  if (params.goal === 'lose') {
-    rawKcal = tdee - Math.min(500, maxSafeDelta);
-  } else if (params.goal === 'gain') {
-    rawKcal = tdee + Math.min(300, maxSafeDelta);
-  }
-
+  if (params.goal === 'lose') rawKcal = tdee - Math.min(500, maxSafeDelta);
+  else if (params.goal === 'gain') rawKcal = tdee + Math.min(300, maxSafeDelta);
   const floor = minKcalForSex(params.sex);
   const clampedBySafetyFloor = rawKcal < floor;
   const dailyKcal = Math.round(Math.max(floor, rawKcal));
-
-  // Macro split: ~40/30/30, with higher protein when losing weight
   const macroRatio =
     params.goal === 'lose'
       ? { carbs: 0.35, protein: 0.35, fat: 0.30 }
       : params.goal === 'gain'
         ? { carbs: 0.45, protein: 0.30, fat: 0.25 }
         : { carbs: 0.40, protein: 0.30, fat: 0.30 };
-
   const carbsG = Math.round((dailyKcal * macroRatio.carbs) / 4);
   const proteinG = Math.round((dailyKcal * macroRatio.protein) / 4);
   const fatG = Math.round((dailyKcal * macroRatio.fat) / 9);
-
   const deltaKcalPerDay = Math.abs(dailyKcal - tdee);
   const diffKg = Math.abs(params.currentWeightKg - params.targetWeightKg);
   const estimatedWeeks =
     params.goal === 'maintain' || diffKg < 0.2 || deltaKcalPerDay < 50
       ? null
       : Math.max(1, Math.ceil((diffKg * 7700) / (deltaKcalPerDay * 7)));
-
   return {
-    bmr: Math.round(bmr),
-    tdee: Math.round(tdee),
-    dailyKcal,
-    carbsG,
-    proteinG,
-    fatG,
+    bmr: Math.round(bmr), tdee: Math.round(tdee), dailyKcal, carbsG, proteinG, fatG,
     carbsPct: Math.round(macroRatio.carbs * 100),
     proteinPct: Math.round(macroRatio.protein * 100),
     fatPct: Math.round(macroRatio.fat * 100),
-    estimatedWeeks,
-    clampedBySafetyFloor,
+    estimatedWeeks, clampedBySafetyFloor,
   };
 }
 
-export function computeItemNutrition(item: MealItem, portionMultiplier = 1) {
-  const factor = (item.grams / 100) * portionMultiplier;
+/** Nutrition for one ingredient line: grams describe one unit; count multiplies that unit. */
+export function computeItemNutrition(item: MealItem, _legacyPortionMultiplier?: number) {
+  const count = Math.max(1, Math.floor(item.count ?? 1));
+  const factor = (item.grams / 100) * count;
   return {
     kcal: Math.round(item.per100g.kcal * factor),
     carbs: Math.round(item.per100g.carbs * factor * 10) / 10,
@@ -125,10 +110,11 @@ export function computeItemNutrition(item: MealItem, portionMultiplier = 1) {
   };
 }
 
-export function computeMealTotals(items: MealItem[], portionMultiplier = 1) {
+/** The optional second argument is ignored for backward compatibility: there is no meal-wide multiplier. */
+export function computeMealTotals(items: MealItem[], _legacyPortionMultiplier?: number) {
   return items.reduce(
     (acc, item) => {
-      const n = computeItemNutrition(item, portionMultiplier);
+      const n = computeItemNutrition(item);
       return {
         kcal: acc.kcal + n.kcal,
         carbs: Math.round((acc.carbs + n.carbs) * 10) / 10,
