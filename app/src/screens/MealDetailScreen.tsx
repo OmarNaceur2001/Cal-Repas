@@ -53,7 +53,7 @@ export function MealDetailScreen() {
     );
   }
 
-  const totals = computeMealTotals(meal.items, meal.portions);
+  const totals = computeMealTotals(meal.items);
 
   const persistMeal = async (updated: typeof meal) => {
     setActionError(null);
@@ -64,17 +64,21 @@ export function MealDetailScreen() {
     }
   };
 
+  const handleCountChange = (itemId: string, delta: number) => {
+    void persistMeal({
+      ...meal,
+      items: meal.items.map((item) =>
+        item.id === itemId ? { ...item, count: Math.max(1, Math.floor(item.count ?? 1) + delta) } : item,
+      ),
+    });
+  };
+
   const handleGramsChange = (itemId: string, val: string) => {
     const grams = Math.max(0, Number(val) || 0);
     void persistMeal({
       ...meal,
       items: meal.items.map((it) => (it.id === itemId ? { ...it, grams } : it)),
     });
-  };
-
-  const handlePortionChange = (delta: number) => {
-    const next = Math.max(0.5, Math.min(10, Math.round((meal.portions + delta) * 2) / 2));
-    void persistMeal({ ...meal, portions: next });
   };
 
   const handleConfirmDelete = async () => {
@@ -145,27 +149,7 @@ export function MealDetailScreen() {
             </span>
             <h1 className="text-headline-md text-ink">{meal.name}</h1>
           </div>
-          {editing && (
-            <div className="flex items-center gap-1 rounded-full bg-surface border border-outline-variant p-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => handlePortionChange(-0.5)}
-                aria-label="Diminuer la portion"
-                className="w-[34px] h-[34px] rounded-full flex items-center justify-center text-ink"
-              >
-                <Minus className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <span className="text-label-lg text-ink px-1 tabular-nums">{meal.portions}</span>
-              <button
-                type="button"
-                onClick={() => handlePortionChange(0.5)}
-                aria-label="Augmenter la portion"
-                className="w-[34px] h-[34px] rounded-full flex items-center justify-center text-ink"
-              >
-                <Plus className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
+
         </div>
 
         <article className="rounded-card bg-surface p-4 shadow-card flex items-center justify-between">
@@ -212,27 +196,43 @@ export function MealDetailScreen() {
           </div>
           <ul className="rounded-card bg-surface divide-y divide-outline-variant px-4 shadow-card">
             {meal.items.map((item) => {
-              const itemKcal = computeItemNutrition(item, meal.portions).kcal;
+              const count = Math.max(1, item.count ?? 1);
+              const unitKcal = computeItemNutrition({ ...item, count: 1 }).kcal;
+              const itemKcal = computeItemNutrition(item).kcal;
               return (
-                <li key={item.id} className="min-h-[52px] py-2 flex items-center justify-between gap-2">
-                  <div>
+                <li key={item.id} className="min-h-[60px] py-2 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
                     <p className="text-title-md text-ink">{item.name}</p>
-                    {!editing && <p className="text-label-md text-ink-muted tabular-nums">{item.grams} g</p>}
+                    <p className="text-label-sm text-ink-muted tabular-nums">
+                      {unitKcal} kcal × {count} = {itemKcal} kcal · {item.grams} g/unité
+                    </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 shrink-0">
                     {editing && (
-                      <label className="flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-low">
-                        <input
-                          type="number"
-                          min={0}
-                          value={item.grams}
-                          onChange={(e) => handleGramsChange(item.id, e.target.value)}
-                          className="w-12 p-0 border-0 bg-transparent text-right text-label-lg text-ink tabular-nums focus:outline-none"
-                        />
-                        <span className="text-label-md text-ink">g</span>
-                      </label>
+                      <>
+                        <div className="flex items-center gap-0.5 rounded-full bg-surface-low px-1 py-1">
+                          <button type="button" onClick={() => handleCountChange(item.id, -1)}
+                            disabled={count <= 1} aria-label={`Diminuer la quantité de ${item.name}`}
+                            className="w-7 h-7 flex items-center justify-center text-ink disabled:opacity-30">
+                            <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                          <span className="min-w-4 text-center text-label-md text-ink tabular-nums">{count}</span>
+                          <button type="button" onClick={() => handleCountChange(item.id, 1)}
+                            aria-label={`Augmenter la quantité de ${item.name}`}
+                            className="w-7 h-7 flex items-center justify-center text-ink">
+                            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <label className="flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-low">
+                          <input type="number" min={1} value={item.grams}
+                            onChange={(e) => handleGramsChange(item.id, e.target.value)}
+                            aria-label={`Grammes par unité de ${item.name}`}
+                            className="w-10 p-0 border-0 bg-transparent text-right text-label-md text-ink tabular-nums focus:outline-none" />
+                          <span className="text-label-sm text-ink">g</span>
+                        </label>
+                      </>
                     )}
-                    <span className="text-label-lg text-ink tabular-nums">{itemKcal} kcal</span>
+                    <span className="text-label-md text-ink tabular-nums">{itemKcal} kcal</span>
                   </div>
                 </li>
               );
