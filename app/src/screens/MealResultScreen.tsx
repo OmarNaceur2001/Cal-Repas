@@ -58,7 +58,7 @@ export function MealResultScreen() {
   };
 
   const handleItemGramsChange = (id: string, value: string) => {
-    const grams = Math.max(0, Number(value) || 0);
+    const grams = Math.max(1, Number(value) || 1);
     updateDraft({
       items: meal.items.map((item) => (item.id === id ? { ...item, grams } : item)),
     });
