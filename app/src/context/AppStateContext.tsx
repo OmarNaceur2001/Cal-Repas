@@ -232,6 +232,7 @@ function mealItemFromRow(row: Record<string, unknown>): MealItem {
     id: String(row.id),
     name: String(row.name),
     grams: Number(row.grams),
+    count: Math.max(1, Number(row.count ?? 1) || 1),
     per100g: {
       kcal: Number(row.kcal_per_100g),
       carbs: Number(row.carbs_per_100g),
@@ -328,6 +329,7 @@ function mealItemToRow(item: MealItem, mealId: string, userId: string) {
     user_id: userId,
     name: item.name,
     grams: item.grams,
+    count: Math.max(1, Math.floor(item.count ?? 1)),
     kcal_per_100g: item.per100g.kcal,
     carbs_per_100g: item.per100g.carbs,
     protein_per_100g: item.per100g.protein,
@@ -692,6 +694,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         user_id: user.id,
         name: item.name,
         grams: item.grams,
+        count: Math.max(1, Math.floor(item.count ?? 1)),
         kcal_per_100g: item.per100g.kcal,
         carbs_per_100g: item.per100g.carbs,
         protein_per_100g: item.per100g.protein,
