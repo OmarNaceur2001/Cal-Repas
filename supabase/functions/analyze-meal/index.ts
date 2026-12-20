@@ -14,6 +14,7 @@ const responseSchema = z.object({
   items: z.array(z.object({
     name: z.string().trim().min(1).max(120),
     grams: z.number().finite().min(0).max(10000),
+    count: z.number().int().min(1).max(100).default(1),
     per_100g: z.object({
       kcal: z.number().finite().min(0).max(1000),
       protein: z.number().finite().min(0).max(100),
@@ -177,7 +178,8 @@ Deno.serve(async (request) => {
     'Return JSON only, matching the required schema.',
     'If the input is not clearly food, set is_food=false, meal_name="", and items=[].',
     'Identify only visible or explicitly described foods. Do not invent hidden ingredients, sauces, oils, or toppings.',
-    'Estimate the edible portion in grams and typical nutrition per 100 grams for each ingredient.',
+    'For every ingredient, return count as the number of visually identifiable individual units (for example 3 pasta portions, 4 desserts, or 5 muffins). If no repeated units can be identified confidently, return count=1.',
+    'The grams field is the estimated weight of ONE unit only, never the combined weight of all repeated units. Estimate typical nutrition per 100 grams for each ingredient.',
     'Use meal_type breakfast, lunch, dinner, or snack. When uncertain, choose the closest reasonable value.',
     'Nutrition and portion sizes are estimates from limited information. Never claim exact weight or medical certainty.',
     'For Maghreb/Tunisian foods, use the visible/explicitly described dish and do not invent recipe details.',
@@ -218,6 +220,7 @@ Deno.serve(async (request) => {
                     properties: {
                       name: { type: 'STRING' },
                       grams: { type: 'NUMBER' },
+                      count: { type: 'INTEGER' },
                       per_100g: {
                         type: 'OBJECT',
                         properties: {
@@ -229,7 +232,7 @@ Deno.serve(async (request) => {
                         required: ['kcal', 'protein', 'carbs', 'fat'],
                       },
                     },
-                    required: ['name', 'grams', 'per_100g'],
+                    required: ['name', 'grams', 'count', 'per_100g'],
                   },
                 },
               },
