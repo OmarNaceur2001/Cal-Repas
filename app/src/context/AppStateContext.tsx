@@ -3,6 +3,7 @@ import { type SupabaseClient, type User } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '../lib/supabaseConfig';
 import { toLocalDateKey } from '../lib/date';
 import { calculateDailyPlan, scaleMealItemsForPortions } from '../lib/nutrition';
+import { didAuthenticatedAccountChange } from './accountState';
 import { AppStateContext, type AppStateContextValue, type DraftScanMeal, type PersistedState } from './stateContext';
 import type {
   FoodItem,
@@ -303,6 +304,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     supabaseConfigured ? null : 'CALREPAS_STORAGE_CONFIG',
   );
   const authGenerationRef = useRef(0);
+  const activeUserIdRef = useRef<string | null>(null);
   const stateRef = useRef(state);
   const mealWriteQueueRef = useRef<Record<string, Promise<void>>>({});
   useLayoutEffect(() => {
@@ -312,6 +314,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const applyAuthenticatedUser = async (user: User | null) => {
     const generation = ++authGenerationRef.current;
     if (!user) {
+      activeUserIdRef.current = null;
       // Never leave a previous account's cached records visible after the session expires.
       setState((prev) => ({
         ...EMPTY_STATE,
@@ -322,15 +325,29 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const previousUserId = localStorage.getItem(ACTIVE_USER_KEY);
+    const accountChanged = didAuthenticatedAccountChange(activeUserIdRef.current, previousUserId, user.id);
+    activeUserIdRef.current = user.id;
+    if (accountChanged) {
+      // Clear the previous account's data and pending meal content before any request for
+      // the new account can fail or take time to complete.
+      setAuthReady(false);
+      setDraftScanMeal(null);
+      setPendingScanPhoto(null);
+      setState((prev) => ({
+        ...EMPTY_STATE,
+        isAuthenticated: true,
+        aiConsentAccepted: prev.aiConsentAccepted,
+      }));
+    }
+
     try {
       const client = await getConfiguredSupabaseClient();
-      const previousUserId = localStorage.getItem(ACTIVE_USER_KEY);
-      const accountChanged = Boolean(previousUserId && previousUserId !== user.id);
       const localDraft = accountChanged ? DEFAULT_ONBOARDING : stateRef.current.onboardingDraft;
       const profile = await loadOrCreateProfile(client, user, localDraft);
       const collections = await loadRemoteCollections(client, user.id);
       if (generation !== authGenerationRef.current) return;
-      if (previousUserId !== user.id) {
+      if (accountChanged || previousUserId !== user.id) {
         // Account records come from Supabase. A draft from a different account is never reused.
         setState({
           ...EMPTY_STATE,
@@ -354,7 +371,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if (generation !== authGenerationRef.current) return;
       setAuthError(error instanceof Error ? error.message : 'Impossible de charger le profil Supabase.');
-      setState((prev) => ({ ...prev, isAuthenticated: true, profile: null }));
+      setState((prev) => accountChanged
+        ? { ...EMPTY_STATE, isAuthenticated: true, aiConsentAccepted: prev.aiConsentAccepted }
+        : { ...prev, isAuthenticated: true, profile: null });
     } finally {
       if (generation === authGenerationRef.current) setAuthReady(true);
     }

@@ -12,6 +12,9 @@ app/.env
 app/.env.local
 app/.env.*.local
 
+# Generated Supabase CLI state is machine-specific and may contain project URLs.
+supabase/.temp/
+
 # Native / Capacitor build artifacts
 app/android/app/build/
 app/android/.gradle/
