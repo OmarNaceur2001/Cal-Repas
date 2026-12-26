@@ -3,13 +3,16 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/useAppState';
-import { ACTIVITY_LABELS, calculateBmi } from '../lib/nutrition';
+import { calculateBmi } from '../lib/nutrition';
 import type { ActivityLevel, Sex } from '../types/calrepas';
+import { useI18n } from '../i18n/useI18n';
+import { LanguageSelector } from '../i18n/LanguageSelector';
 
 const ACTIVITY_ORDER: ActivityLevel[] = ['sedentary', 'light', 'moderate', 'very_active'];
 
 export function ProfileSetupScreen() {
   const navigate = useNavigate();
+  const { t, formatNumber } = useI18n();
   const { state, updateOnboarding } = useAppState();
   const draft = state.onboardingDraft;
 
@@ -34,27 +37,28 @@ export function ProfileSetupScreen() {
     const targetNum = Number(targetWeightKg);
 
     if (!Number.isInteger(ageNum) || ageNum < 18 || ageNum > 120) {
-      setError('Tu dois avoir au moins 18 ans (âge valide entre 18 et 120 ans).');
+      setError(t('profileSetup.ageError'));
       return;
     }
     if (!Number.isFinite(heightNum) || heightNum < 100 || heightNum > 250) {
-      setError('Indique une taille valide entre 100 et 250 cm.');
+      setError(t('profileSetup.heightError'));
       return;
     }
     if (!Number.isFinite(currNum) || currNum < 30 || currNum > 300) {
-      setError('Indique un poids actuel valide entre 30 et 300 kg.');
+      setError(t('profileSetup.currentWeightError'));
       return;
     }
     if (!Number.isFinite(targetNum) || targetNum < 30 || targetNum > 300) {
-      setError('Indique un poids cible valide entre 30 et 300 kg.');
+      setError(t('profileSetup.targetWeightError'));
       return;
     }
     const targetBmi = calculateBmi(targetNum, heightNum);
     if (targetBmi < 18.5) {
       const minHealthyKg = Math.ceil(18.5 * Math.pow(heightNum / 100, 2) * 10) / 10;
-      setError(
-        `Ce poids cible correspond à un IMC inférieur à 18,5 (${targetBmi.toFixed(1).replace('.', ',')}). Choisis au moins ${minHealthyKg.toFixed(1).replace('.', ',')} kg.`,
-      );
+      setError(t('profileSetup.bmiError', {
+        bmi: formatNumber(targetBmi, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        weight: formatNumber(minHealthyKg, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+      }));
       return;
     }
 
@@ -79,18 +83,19 @@ export function ProfileSetupScreen() {
             <button
               type="button"
               onClick={() => navigate('/bienvenue')}
-              aria-label="Retour"
+              aria-label={t('common.back')}
               className="inline-flex items-center justify-center w-[44px] h-[44px] rounded-full bg-surface text-ink border border-outline-variant shrink-0"
             >
-              <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+              <ArrowLeft className="directional-back w-5 h-5" aria-hidden="true" />
             </button>
+            <LanguageSelector />
             <div
               className="flex-1 h-2 rounded-full bg-surface-med overflow-hidden"
               role="progressbar"
               aria-valuenow={50}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label="Progression du profil"
+              aria-label={t('profileSetup.title')}
             >
               <div className="h-full w-1/2 rounded-full bg-primary" />
             </div>
@@ -98,26 +103,26 @@ export function ProfileSetupScreen() {
           </header>
 
           <div className="flex flex-col gap-1">
-            <h1 className="text-headline-lg-mobile text-ink">Parle-nous de toi</h1>
+            <h1 className="text-headline-lg-mobile text-ink">{t('profileSetup.title')}</h1>
             <p className="text-body-md text-ink-muted">
-              Ces informations permettent de calculer ton besoin calorique quotidien avec précision.
+              {t('profileSetup.description')}
             </p>
           </div>
 
           <div className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5">
-              <span className="text-label-md text-ink">Prénom (optionnel)</span>
+              <span className="text-label-md text-ink">{t('profileSetup.firstName')}</span>
               <input
                 type="text"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                placeholder="Ton prénom"
+                placeholder={t('profileSetup.firstNamePlaceholder')}
                 className="w-full min-h-[48px] px-4 rounded-lg bg-surface border border-outline-variant text-body-md text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none"
               />
             </label>
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-label-md text-ink">Sexe</span>
+              <span className="text-label-md text-ink">{t('profileSetup.sex')}</span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -129,7 +134,7 @@ export function ProfileSetupScreen() {
                   }`}
                 >
                   <Venus className="w-[18px] h-[18px]" aria-hidden="true" />
-                  <span>Femme</span>
+                  <span>{t('profileSetup.female')}</span>
                 </button>
                 <button
                   type="button"
@@ -141,14 +146,14 @@ export function ProfileSetupScreen() {
                   }`}
                 >
                   <Mars className="w-[18px] h-[18px]" aria-hidden="true" />
-                  <span>Homme</span>
+                  <span>{t('profileSetup.male')}</span>
                 </button>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <label className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1 border border-transparent focus-within:border-outline-variant">
-                <span className="text-label-md text-ink-muted">Âge</span>
+                <span className="text-label-md text-ink-muted">{t('profileSetup.age')}</span>
                 <div className="flex items-baseline gap-1">
                   <input
                     type="number"
@@ -160,12 +165,12 @@ export function ProfileSetupScreen() {
                     placeholder="28"
                     className="w-16 p-0 border-0 bg-transparent text-headline-md text-ink tabular-nums focus:outline-none"
                   />
-                  <span className="text-label-md text-ink-muted">ans</span>
+                  <span className="text-label-md text-ink-muted">{t('profileSetup.years')}</span>
                 </div>
               </label>
 
               <label className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1 border border-transparent focus-within:border-outline-variant">
-                <span className="text-label-md text-ink-muted">Taille</span>
+                <span className="text-label-md text-ink-muted">{t('profileSetup.height')}</span>
                 <div className="flex items-baseline gap-1">
                   <input
                     type="number"
@@ -184,7 +189,7 @@ export function ProfileSetupScreen() {
 
             <div className="grid grid-cols-2 gap-2">
               <label className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1 border border-transparent focus-within:border-outline-variant">
-                <span className="text-label-md text-ink-muted">Poids actuel</span>
+                <span className="text-label-md text-ink-muted">{t('profileSetup.currentWeight')}</span>
                 <div className="flex items-baseline gap-1">
                   <input
                     type="number"
@@ -202,7 +207,7 @@ export function ProfileSetupScreen() {
               </label>
 
               <label className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1 border border-transparent focus-within:border-outline-variant">
-                <span className="text-label-md text-ink-muted">Poids cible</span>
+                <span className="text-label-md text-ink-muted">{t('profileSetup.targetWeight')}</span>
                 <div className="flex items-baseline gap-1">
                   <input
                     type="number"
@@ -221,7 +226,7 @@ export function ProfileSetupScreen() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-label-md text-ink">Niveau d&apos;activité</span>
+              <span className="text-label-md text-ink">{t('profileSetup.activity')}</span>
               <div className="flex flex-col gap-2">
                 {ACTIVITY_ORDER.map((lvl) => {
                   const selected = activityLevel === lvl;
@@ -235,8 +240,8 @@ export function ProfileSetupScreen() {
                       }`}
                     >
                       <div>
-                        <p className="text-title-md text-ink">{ACTIVITY_LABELS[lvl].title}</p>
-                        <p className="text-label-md text-ink-muted">{ACTIVITY_LABELS[lvl].subtitle}</p>
+                        <p className="text-title-md text-ink">{t(`activity.${lvl === 'very_active' ? 'veryActive' : lvl}`)}</p>
+                        <p className="text-label-md text-ink-muted">{t(`activity.${lvl === 'very_active' ? 'veryActiveDesc' : `${lvl}Desc`}`)}</p>
                       </div>
                       {selected ? (
                         <CheckCircle2 className="w-[22px] h-[22px] text-primary shrink-0" aria-hidden="true" />
@@ -262,7 +267,7 @@ export function ProfileSetupScreen() {
             type="submit"
             className="w-full inline-flex items-center justify-center min-h-[52px] px-6 rounded-full bg-primary text-on-primary hover:opacity-90 active:scale-[0.98] transition-transform duration-120 text-label-lg"
           >
-            Continuer
+            {t('common.continue')}
           </button>
         </footer>
       </form>

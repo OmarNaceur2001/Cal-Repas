@@ -1,10 +1,12 @@
 import { Camera, UtensilsCrossed, X } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
+import { useI18n } from '../i18n/useI18n';
 import { useAppState } from '../context/useAppState';
 
 export function NoFoodErrorScreen() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const { pendingScanPhoto } = useAppState();
 
   return (
@@ -12,7 +14,7 @@ export function NoFoodErrorScreen() {
       {pendingScanPhoto && (
         <img
           src={pendingScanPhoto}
-          alt="Photo analysée sans nourriture détectée"
+          alt={t('noFood.photoAlt')}
           className="absolute inset-0 w-full h-full object-cover"
         />
       )}
@@ -22,7 +24,7 @@ export function NoFoodErrorScreen() {
         <button
           type="button"
           onClick={() => navigate('/accueil')}
-          aria-label="Fermer"
+          aria-label={t('common.close')}
           className="w-[44px] h-[44px] rounded-full bg-black/50 text-white flex items-center justify-center border border-white/20"
         >
           <X className="w-5 h-5" aria-hidden="true" />
@@ -35,9 +37,9 @@ export function NoFoodErrorScreen() {
             <UtensilsCrossed className="w-7 h-7" aria-hidden="true" />
           </div>
           <div className="flex flex-col gap-1">
-            <h1 className="text-headline-sm text-ink">Je ne vois pas de nourriture sur cette photo</h1>
+            <h1 className="text-headline-sm text-ink">{t('noFood.title')}</h1>
             <p className="text-body-md text-ink-muted">
-              Assure-toi que ton plat est bien éclairé et centré dans le cadre, ou décris-le manuellement.
+              {t('noFood.help')}
             </p>
           </div>
 
@@ -55,7 +57,7 @@ export function NoFoodErrorScreen() {
               onClick={() => navigate('/decrire')}
               className="w-full inline-flex items-center justify-center min-h-[48px] px-6 rounded-full bg-surface text-ink border border-outline-variant text-label-lg"
             >
-              Décrire mon repas
+              {t('scanner.describeMeal')}
             </button>
           </div>
         </div>

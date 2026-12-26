@@ -36,6 +36,7 @@ const requestSchema = z.object({
   text: z.string().trim().max(3000).optional(),
   correction: z.string().trim().max(1200).optional(),
   purpose: z.enum(['photo', 'description', 'correction']).default('photo'),
+  language: z.enum(['fr', 'ar', 'en']).default('fr'),
 });
 
 function json(body: unknown, status = 200) {
@@ -212,6 +213,8 @@ Deno.serve(async (request) => {
 
   const prompt = [
     'You are a careful food identification and nutrition estimation assistant.',
+    `Write the user-facing meal name and ingredient names in ${parsedRequest.language === 'fr' ? 'French' : parsedRequest.language === 'ar' ? 'Modern Standard Arabic' : 'English'}.`,
+    'Keep the response JSON field names and meal_type enum values exactly as specified by the schema.',
     'Return JSON only, matching the required schema.',
     'If the input is not clearly food, set is_food=false, meal_name="", and items=[].',
     'Identify only visible or explicitly described foods. Do not invent hidden ingredients, sauces, oils, or toppings.',

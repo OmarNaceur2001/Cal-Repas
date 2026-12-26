@@ -1,60 +1,68 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { catalogs } from '../i18n/catalog';
 
-interface FunctionErrorPayload {
-  error?: unknown;
-  code?: unknown;
-}
+interface FunctionErrorPayload { error?: unknown; code?: unknown }
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
-function messageForCode(code: string, serverMessage: string): string {
-  switch (code) {
-    case 'AUTH_REQUIRED':
-    case 'INVALID_SESSION':
-      return 'Ta session a expiré. Reconnecte-toi puis réessaie.';
-    case 'SERVER_CONFIG_MISSING':
-      return 'Le service IA n’est pas correctement configuré. Contacte le support.';
-    case 'SUBSCRIPTION_CHECK_FAILED':
-    case 'AI_USAGE_CHECK_FAILED':
-      return 'Impossible de vérifier ta limite quotidienne d’analyses. Réessaie dans quelques instants.';
-    case 'AI_QUOTA_EXHAUSTED':
-      return 'Tu as atteint ta limite quotidienne d’analyses IA. Réessaie demain.';
-    case 'GEMINI_API_ERROR':
-      return 'Le service Gemini a refusé l’analyse. Vérifie la configuration de l’API puis réessaie.';
-    case 'GEMINI_EMPTY_RESPONSE':
-      return 'L’IA n’a pas retourné de résultat. Essaie avec une photo plus nette ou une description plus précise.';
-    case 'GEMINI_INVALID_JSON':
-    case 'GEMINI_INVALID_RESULT':
-      return 'L’IA a retourné un résultat inexploitable. Réessaie avec davantage de détails.';
-    case 'GEMINI_TIMEOUT':
-      return 'L’analyse a pris trop de temps. Réessaie.';
-    case 'AI_USAGE_WRITE_FAILED':
-      return 'L’analyse a réussi, mais son enregistrement a échoué. Réessaie.';
-    case 'REQUEST_TOO_LARGE':
-      return 'La photo est trop volumineuse. Choisis une image plus petite.';
-    case 'INVALID_IMAGE':
-    case 'INVALID_REQUEST':
-    case 'MEAL_INPUT_REQUIRED':
-      return serverMessage;
-    default:
-      return serverMessage || 'Le service IA est temporairement indisponible.';
+const MESSAGE_KEYS: Record<string, string> = {
+  AUTH_REQUIRED: 'errors.session', INVALID_SESSION: 'errors.session',
+  SERVER_CONFIG_MISSING: 'errors.serverConfig',
+  SUBSCRIPTION_CHECK_FAILED: 'errors.quotaCheck', AI_USAGE_CHECK_FAILED: 'errors.quotaCheck',
+  AI_QUOTA_EXHAUSTED: 'errors.quota', GEMINI_API_ERROR: 'errors.gemini',
+  GEMINI_EMPTY_RESPONSE: 'errors.empty', GEMINI_INVALID_JSON: 'errors.invalidResult',
+  GEMINI_INVALID_RESULT: 'errors.invalidResult', GEMINI_TIMEOUT: 'errors.timeout',
+  AI_USAGE_WRITE_FAILED: 'errors.usageWrite', REQUEST_TOO_LARGE: 'errors.largeImage',
+  INVALID_IMAGE: 'errors.image', INVALID_REQUEST: 'errors.request', MEAL_INPUT_REQUIRED: 'errors.mealInput',
+};
+
+const CLIENT_ERROR_KEYS: Record<string, string> = {
+  CALREPAS_AUTH_REQUIRED: 'errors.session',
+  CALREPAS_PROFILE_REQUIRED: 'errors.profileRequired',
+  CALREPAS_MEAL_ITEM_REQUIRED: 'errors.mealItemRequired',
+  CALREPAS_STORAGE_CONFIG: 'errors.storageConfig',
+  CALREPAS_IMAGE_UNSUPPORTED: 'errors.image',
+  CALREPAS_IMAGE_TOO_LARGE: 'errors.largeImage',
+  CALREPAS_IMAGE_BAD_SIZE: 'errors.request',
+  CALREPAS_IMAGE_READ: 'errors.imageRead',
+  CALREPAS_IMAGE_PROCESS: 'errors.imageProcessing',
+  CALREPAS_IMAGE_COMPRESS: 'errors.imageCompress',
+  CALREPAS_IMAGE_COMPRESSED_LARGE: 'errors.imageCompressedLarge',
+  CALREPAS_IMAGE_PREPARE: 'errors.imagePrepare',
+  CALREPAS_IMAGE_BAD_FORMAT: 'errors.image',
+};
+
+export function getLocalizedClientError(error: unknown, t: Translate, fallbackKey: string): string {
+  const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
+  if (!message) return t(fallbackKey);
+
+  const key = CLIENT_ERROR_KEYS[message.trim()];
+  if (key) return t(key);
+
+  for (const catalog of Object.values(catalogs)) {
+    const translatedEntry = Object.entries(catalog).find(([, value]) => value === message);
+    if (translatedEntry) return t(translatedEntry[0]);
   }
+
+  const normalized = message.toLowerCase();
+  if (normalized.includes('invalid login credentials')) return t('auth.credentials');
+  if (normalized.includes('email not confirmed')) return t('auth.emailNotConfirmed');
+  if (normalized.includes('user already registered') || normalized.includes('already registered')) return t('auth.alreadyExists');
+  if (normalized.includes('password should be at least') || normalized.includes('password must be at least')) return t('auth.passwordLength');
+  if (normalized.includes('weak password') || normalized.includes('password is too weak')) return t('auth.passwordWeak');
+  return t(fallbackKey);
 }
 
-export async function getFunctionErrorMessage(error: unknown, fallback: string): Promise<string> {
+export async function getFunctionErrorMessage(error: unknown, t: Translate, fallbackKey: string): Promise<string> {
   if (error instanceof FunctionsHttpError) {
     const response = error.context;
     try {
       const payload = (await response.clone().json()) as FunctionErrorPayload;
-      const serverMessage = typeof payload.error === 'string' ? payload.error : '';
       const code = typeof payload.code === 'string' ? payload.code : '';
-      if (code || serverMessage) return messageForCode(code, serverMessage);
+      if (code && MESSAGE_KEYS[code]) return t(MESSAGE_KEYS[code]);
     } catch {
       // Keep the fallback below when the server did not return JSON.
     }
-    return `Le serveur a répondu avec une erreur HTTP (${response.status}). ${fallback}`;
+    return t('errors.http', { status: response.status, fallback: t(fallbackKey) });
   }
-
-  if (error instanceof Error && error.message && !error.message.includes('non-2xx status code')) {
-    return error.message;
-  }
-  return fallback;
+  return getLocalizedClientError(error, t, fallbackKey);
 }

@@ -257,7 +257,7 @@ async function loadRemoteCollections(client: SupabaseClient, userId: string): Pr
 async function requireCurrentUser(client: SupabaseClient): Promise<User> {
   const { data, error } = await client.auth.getUser();
   if (error) throw error;
-  if (!data.user) throw new Error('Connecte-toi pour enregistrer tes données.');
+  if (!data.user) throw new Error('CALREPAS_AUTH_REQUIRED');
   return data.user;
 }
 
@@ -266,7 +266,7 @@ async function uploadMealPhoto(client: SupabaseClient, userId: string, dataUrl?:
   const response = await fetch(dataUrl);
   const blob = await response.blob();
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(blob.type)) {
-    throw new Error('Format de photo non pris en charge.');
+    throw new Error('CALREPAS_IMAGE_UNSUPPORTED');
   }
   const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
   const path = `${userId}/${crypto.randomUUID()}.${extension}`;
@@ -300,7 +300,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const supabaseConfigured = isSupabaseConfigured();
   const [authReady, setAuthReady] = useState(!supabaseConfigured);
   const [authError, setAuthError] = useState<string | null>(
-    supabaseConfigured ? null : 'Supabase non configuré : vérifie app/.env.local puis redémarre Vite.',
+    supabaseConfigured ? null : 'CALREPAS_STORAGE_CONFIG',
   );
   const authGenerationRef = useRef(0);
   const stateRef = useRef(state);
@@ -445,9 +445,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const client = await getConfiguredSupabaseClient();
     const { data, error } = await client.auth.getUser();
     if (error) throw error;
-    if (!data.user) throw new Error('Connecte-toi avant d’enregistrer ton profil.');
+    if (!data.user) throw new Error('CALREPAS_AUTH_REQUIRED');
     const profile = await loadOrCreateProfile(client, data.user, stateRef.current.onboardingDraft);
-    if (!profile) throw new Error('Complète toutes les informations du profil avant de continuer.');
+    if (!profile) throw new Error('CALREPAS_PROFILE_REQUIRED');
     setState((prev) => ({ ...prev, isAuthenticated: true, profile, onboardingDraft: DEFAULT_ONBOARDING }));
   };
 
@@ -508,7 +508,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     draft: DraftScanMeal,
     dateKey = toLocalDateKey(),
   ): Promise<Meal> => {
-    if (draft.items.length === 0) throw new Error('Ajoute au moins un ingrédient avant d’enregistrer ce repas.');
+    if (draft.items.length === 0) throw new Error('CALREPAS_MEAL_ITEM_REQUIRED');
     const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
     const photoPath = await uploadMealPhoto(client, user.id, draft.photoUrl);

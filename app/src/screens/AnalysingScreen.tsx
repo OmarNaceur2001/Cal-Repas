@@ -6,10 +6,12 @@ import { useAppState } from '../context/useAppState';
 import { getSupabaseClient } from '../lib/supabase';
 import { getFunctionErrorMessage } from '../lib/functionError';
 import type { MealType } from '../types/calrepas';
+import { useI18n } from '../i18n/useI18n';
 
 export function AnalysingScreen() {
   const navigate = useNavigate();
   const { pendingScanPhoto, setDraftScanMeal } = useAppState();
+  const { t, language } = useI18n();
   const [status, setStatus] = useState<'loading' | 'network_error'>('loading');
   const [message, setMessage] = useState(''); 
   const [attempt, setAttempt] = useState(0);
@@ -20,16 +22,16 @@ export function AnalysingScreen() {
       setStatus('loading');
       setMessage('');
       if (!pendingScanPhoto) {
-        setMessage('Aucune photo reçue. Reprends une photo ou choisis-la dans ta galerie.');
+        setMessage(t('scanner.noPhoto'));
         setStatus('network_error');
         return;
       }
       try {
         const { data, error } = await getSupabaseClient().functions.invoke('analyze-meal', {
-          body: { imageDataUrl: pendingScanPhoto, purpose: 'photo' },
+          body: { imageDataUrl: pendingScanPhoto, purpose: 'photo', language },
         });
         if (error) throw error;
-        if (!data || typeof data !== 'object') throw new Error('Réponse IA invalide.');
+        if (!data || typeof data !== 'object') throw new Error(t('analysis.invalidResponse'));
         const result = data as {
           is_food?: boolean;
           meal_name?: string;
@@ -43,7 +45,7 @@ export function AnalysingScreen() {
           return;
         }
         if (!result.meal_name || !Array.isArray(result.items) || result.items.length === 0) {
-          throw new Error('Gemini n’a pas identifié suffisamment d’ingrédients. Essaie une photo plus claire.');
+          throw new Error(t('analysis.insufficient'));
         }
         if (cancelled) return;
         setDraftScanMeal({
@@ -68,13 +70,13 @@ export function AnalysingScreen() {
         navigate('/resultat', { replace: true });
       } catch (error) {
         if (cancelled) return;
-        setMessage(await getFunctionErrorMessage(error, 'Le service IA est indisponible. Réessaie.'));
+        setMessage(await getFunctionErrorMessage(error, t, 'analysis.serviceError'));
         setStatus('network_error');
       }
     };
     void analyse();
     return () => { cancelled = true; };
-  }, [pendingScanPhoto, attempt, navigate, setDraftScanMeal]);
+  }, [pendingScanPhoto, attempt, navigate, setDraftScanMeal, t, language]);
 
   return (
     <MobileShell className="bg-[#111214] text-white justify-between relative overflow-hidden">
@@ -91,14 +93,14 @@ export function AnalysingScreen() {
         <button
           type="button"
           onClick={() => navigate('/scanner')}
-          aria-label="Annuler l'analyse"
+          aria-label={t('common.cancel')}
           className="w-[44px] h-[44px] rounded-full bg-black/50 text-white flex items-center justify-center border border-white/20"
         >
           <X className="w-5 h-5" aria-hidden="true" />
         </button>
         <div className="px-4 py-1.5 rounded-full bg-black/55 border border-white/20 flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-accent" />
-          <span className="text-label-md text-white">IA Nutrition</span>
+          <span className="text-label-md text-white">{t('nutrition.smart')}</span>
         </div>
         <div className="w-[44px]" />
       </header>
@@ -121,9 +123,9 @@ export function AnalysingScreen() {
             <div className="w-10 h-10 rounded-full bg-accent-soft text-on-accent flex items-center justify-center">
               <Sparkles className="w-5 h-5" aria-hidden="true" />
             </div>
-            <h1 className="text-headline-sm text-ink">Analyse de ton repas…</h1>
+            <h1 className="text-headline-sm text-ink">{t('analysis.title')}</h1>
             <p className="text-body-md text-ink-muted">
-              Identification des ingrédients et estimation des portions en cours
+              {t('analysis.progress')}
             </p>
             <div className="w-full h-1.5 rounded-full bg-surface-med overflow-hidden mt-1">
               <div className="h-full w-2/3 rounded-full bg-accent animate-pulse" />
@@ -134,9 +136,9 @@ export function AnalysingScreen() {
             <div className="w-12 h-12 rounded-full bg-error-soft text-error flex items-center justify-center">
               <AlertCircle className="w-6 h-6" aria-hidden="true" />
             </div>
-            <h1 className="text-headline-sm text-ink">Analyse IA indisponible pour le moment</h1>
+            <h1 className="text-headline-sm text-ink">{t('analysis.unavailable')}</h1>
             <p className="text-body-md text-ink-muted">
-              {message || 'Le service d’analyse IA est indisponible. Vérifie ta connexion et réessaie.'}
+              {message || t('analysis.unavailableBody')}
             </p>
             <div className="w-full flex flex-col gap-2 pt-1">
               <button
@@ -145,14 +147,14 @@ export function AnalysingScreen() {
                 className="w-full min-h-[48px] px-6 rounded-full bg-primary text-on-primary inline-flex items-center justify-center gap-2 text-label-lg"
               >
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                Réessayer
+                {t('common.retry')}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/decrire')}
                 className="w-full min-h-[46px] px-6 rounded-full bg-surface text-ink border border-outline-variant text-label-lg"
               >
-                Décrire mon repas
+                {t('scanner.describeMeal')}
               </button>
             </div>
           </div>

@@ -80,7 +80,63 @@
     font-family: "Inter", system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
+
+  html[dir="rtl"] body {
+    font-family: "Inter", Tahoma, Arial, system-ui, sans-serif;
+    line-height: 1.65;
+  }
 }
+
+html[dir="rtl"] .text-left { text-align: start; }
+html[dir="rtl"] .text-right { text-align: end; }
+html[dir="rtl"] input,
+html[dir="rtl"] textarea,
+html[dir="rtl"] select { text-align: start; }
+html[dir="rtl"] input[type="email"],
+html[dir="rtl"] input[type="url"],
+html[dir="rtl"] input[type="tel"],
+html[dir="rtl"] input[dir="ltr"],
+html[dir="rtl"] [dir="ltr"] { direction: ltr; unicode-bidi: isolate; }
+html[dir="rtl"] input[type="number"] { direction: ltr; text-align: left; unicode-bidi: isolate; }
+html[dir="rtl"] .directional-back { transform: scaleX(-1); }
+html[dir="rtl"] .directional-forward { transform: scaleX(-1); }
+
+/* Keep the existing spacing utilities mirrored at the inline start/end in RTL. */
+html[dir="rtl"] .pl-1 { padding-left: 0; padding-right: 0.25rem; }
+html[dir="rtl"] .pl-2 { padding-left: 0; padding-right: 0.5rem; }
+html[dir="rtl"] .pl-3 { padding-left: 0; padding-right: 0.75rem; }
+html[dir="rtl"] .pl-4 { padding-left: 0; padding-right: 1rem; }
+html[dir="rtl"] .pl-11 { padding-left: 0; padding-right: 2.75rem; }
+html[dir="rtl"] .pr-1 { padding-right: 0; padding-left: 0.25rem; }
+html[dir="rtl"] .pr-2 { padding-right: 0; padding-left: 0.5rem; }
+html[dir="rtl"] .pr-3 { padding-right: 0; padding-left: 0.75rem; }
+html[dir="rtl"] .pr-4 { padding-right: 0; padding-left: 1rem; }
+html[dir="rtl"] .pr-12 { padding-right: 0; padding-left: 3rem; }
+html[dir="rtl"] .ml-1 { margin-left: 0; margin-right: 0.25rem; }
+html[dir="rtl"] .mr-1 { margin-right: 0; margin-left: 0.25rem; }
+html[dir="rtl"] .left-0 { left: auto; right: 0; }
+html[dir="rtl"] .right-0 { right: auto; left: 0; }
+html[dir="rtl"] .right-1 { right: auto; left: 0.25rem; }
+html[dir="rtl"] .left-3 { left: auto; right: 0.75rem; }
+html[dir="rtl"] .right-3 { right: auto; left: 0.75rem; }
+html[dir="rtl"] .left-4 { left: auto; right: 1rem; }
+html[dir="rtl"] .right-4 { right: auto; left: 1rem; }
+html[dir="rtl"] .left-5 { left: auto; right: 1.25rem; }
+html[dir="rtl"] .right-5 { right: auto; left: 1.25rem; }
+html[dir="rtl"] [class~="border-l-[3px]"] { border-left-width: 0; border-right-width: 3px; }
+html[dir="rtl"] [class~="border-r-[3px]"] { border-right-width: 0; border-left-width: 3px; }
+html[dir="rtl"] [class~="rounded-tl-sm"] { border-top-left-radius: 0; border-top-right-radius: 2px; }
+html[dir="rtl"] [class~="rounded-tr-sm"] { border-top-right-radius: 0; border-top-left-radius: 2px; }
+html[dir="rtl"] [class~="rounded-bl-sm"] { border-bottom-left-radius: 0; border-bottom-right-radius: 2px; }
+html[dir="rtl"] [class~="rounded-br-sm"] { border-bottom-right-radius: 0; border-bottom-left-radius: 2px; }
+html[dir="rtl"] [class~="rounded-tl-md"] { border-top-left-radius: 0; border-top-right-radius: 0.375rem; }
+html[dir="rtl"] [class~="rounded-tr-md"] { border-top-right-radius: 0; border-top-left-radius: 0.375rem; }
+html[dir="rtl"] [class~="rounded-bl-md"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0.375rem; }
+html[dir="rtl"] [class~="rounded-br-md"] { border-bottom-right-radius: 0; border-bottom-left-radius: 0.375rem; }
+html[dir="rtl"] [class~="rounded-tl-lg"] { border-top-left-radius: 0; border-top-right-radius: 0.5rem; }
+html[dir="rtl"] [class~="rounded-tr-lg"] { border-top-right-radius: 0; border-top-left-radius: 0.5rem; }
+html[dir="rtl"] [class~="rounded-bl-lg"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0.5rem; }
+html[dir="rtl"] [class~="rounded-br-lg"] { border-bottom-right-radius: 0; border-bottom-left-radius: 0.5rem; }
 
 .shadow-card {
   box-shadow: var(--cr-shadow-card);

@@ -1,4 +1,5 @@
 import { ShieldCheck, X } from 'lucide-react';
+import { useI18n } from '../i18n/useI18n';
 
 interface AiConsentModalProps {
   open: boolean;
@@ -7,6 +8,7 @@ interface AiConsentModalProps {
 }
 
 export function AiConsentModal({ open, onAccept, onDecline }: AiConsentModalProps) {
+  const { t } = useI18n();
   if (!open) return null;
 
   return (
@@ -24,7 +26,7 @@ export function AiConsentModal({ open, onAccept, onDecline }: AiConsentModalProp
           <button
             type="button"
             onClick={onDecline}
-            aria-label="Fermer"
+            aria-label={t('common.close')}
             className="w-[44px] h-[44px] rounded-full bg-surface-low text-ink flex items-center justify-center"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -33,14 +35,13 @@ export function AiConsentModal({ open, onAccept, onDecline }: AiConsentModalProp
 
         <div className="flex flex-col gap-2">
           <h2 id="ai-consent-title" className="text-headline-sm text-ink">
-            Analyse par intelligence artificielle
+            {t('aiConsent.title')}
           </h2>
           <p className="text-body-md text-ink-muted">
-            Pour estimer les calories et macronutriments, ta photo est envoyée de manière sécurisée à notre serveur
-            puis analysée par un modèle d&apos;IA.
+            {t('aiConsent.body')}
           </p>
           <p className="text-label-md text-ink-muted">
-            Les résultats sont des estimations nutritionnelles et ne constituent pas un avis médical.
+            {t('aiConsent.notice')}
           </p>
         </div>
 
@@ -50,14 +51,14 @@ export function AiConsentModal({ open, onAccept, onDecline }: AiConsentModalProp
             onClick={onAccept}
             className="w-full min-h-[52px] px-6 rounded-full bg-primary text-on-primary text-label-lg hover:opacity-90 active:scale-[0.98] transition-transform duration-120"
           >
-            Accepter et analyser
+            {t('aiConsent.accept')}
           </button>
           <button
             type="button"
             onClick={onDecline}
             className="w-full min-h-[48px] px-6 rounded-full bg-surface text-ink border border-outline-variant text-label-lg"
           >
-            Annuler
+            {t('common.cancel')}
           </button>
         </div>
       </div>

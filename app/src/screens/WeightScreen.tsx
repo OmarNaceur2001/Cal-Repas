@@ -4,10 +4,13 @@ import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YA
 import { HeaderBar } from '../components/HeaderBar';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/useAppState';
-import { formatDecimalFr, formatShortFrenchDate, toLocalDateKey } from '../lib/date';
+import { formatShortDate, toLocalDateKey } from '../lib/date';
+import { getLocalizedClientError } from '../lib/functionError';
+import { useI18n } from '../i18n/useI18n';
 
 export function WeightScreen() {
   const { state, addWeightEntry } = useAppState();
+  const { t, locale, language, formatNumber } = useI18n();
   const [modalOpen, setModalOpen] = useState(false);
   const [weightInput, setWeightInput] = useState('');
   const [dateInput, setDateInput] = useState(toLocalDateKey());
@@ -33,10 +36,10 @@ export function WeightScreen() {
   const chartData = useMemo(
     () =>
       logs.slice(-30).map((entry) => ({
-        dateLabel: formatShortFrenchDate(entry.date),
+        dateLabel: formatShortDate(entry.date, locale),
         weightKg: entry.weightKg,
       })),
-    [logs],
+    [logs, locale],
   );
 
   const handleOpenModal = () => {
@@ -50,7 +53,7 @@ export function WeightScreen() {
     e.preventDefault();
     const val = Number(weightInput);
     if (!Number.isFinite(val) || val < 30 || val > 300) {
-      setError('Indique un poids valide entre 30 et 300 kg.');
+      setError(t('weight.validation'));
       return;
     }
     setSaving(true);
@@ -59,7 +62,7 @@ export function WeightScreen() {
       await addWeightEntry(Math.round(val * 10) / 10, dateInput);
       setModalOpen(false);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer cette pesée.');
+      setError(getLocalizedClientError(saveError, t, 'weight.error'));
     } finally {
       setSaving(false);
     }
@@ -68,32 +71,32 @@ export function WeightScreen() {
   return (
     <MobileShell className="px-5 py-6 justify-between">
       <div className="flex flex-col gap-4">
-        <HeaderBar title="Suivi du poids" />
+        <HeaderBar title={t('progress.weightTracking')} />
 
         {/* Current vs Target summary */}
         <section className="grid grid-cols-2 gap-2">
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
-            <span className="text-label-md text-ink-muted">Poids actuel</span>
+            <span className="text-label-md text-ink-muted">{t('profileSetup.currentWeight')}</span>
             <span className="text-headline-lg-mobile text-ink tabular-nums">
-              {currentKg !== null ? `${formatDecimalFr(currentKg)} kg` : '— kg'}
+              {currentKg !== null ? `${formatNumber(currentKg, { maximumFractionDigits: 1 })} kg` : '— kg'}
             </span>
             {monthDelta !== null && (
               <span className="text-label-sm px-2 py-0.5 rounded-full bg-accent-soft text-on-accent w-fit tabular-nums">
-                {monthDelta > 0 ? `+${formatDecimalFr(monthDelta)}` : formatDecimalFr(monthDelta)} kg
+                {monthDelta > 0 ? `+${formatNumber(monthDelta, { maximumFractionDigits: 1 })}` : formatNumber(monthDelta, { maximumFractionDigits: 1 })} kg
               </span>
             )}
           </article>
 
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
-            <span className="text-label-md text-ink-muted">Poids cible</span>
+            <span className="text-label-md text-ink-muted">{t('profileSetup.targetWeight')}</span>
             <span className="text-headline-lg-mobile text-ink tabular-nums">
-              {targetKg !== null ? `${formatDecimalFr(targetKg)} kg` : '— kg'}
+              {targetKg !== null ? `${formatNumber(targetKg, { maximumFractionDigits: 1 })} kg` : '— kg'}
             </span>
             {currentKg !== null && targetKg !== null && (
               <span className="text-label-sm text-ink-muted tabular-nums">
                 {Math.abs(currentKg - targetKg) < 0.1
-                  ? 'Objectif atteint'
-                  : `Encore ${formatDecimalFr(Math.abs(currentKg - targetKg))} kg`}
+                  ? t('weight.reached')
+                  : t('weight.remaining', { amount: formatNumber(Math.abs(currentKg - targetKg), { maximumFractionDigits: 1 }) })}
               </span>
             )}
           </article>
@@ -102,8 +105,8 @@ export function WeightScreen() {
         {/* Progress bar */}
         <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <span className="text-label-md text-ink">Progression vers l&apos;objectif</span>
-            <span className="text-label-md text-ink tabular-nums">{progressPct} %</span>
+            <span className="text-label-md text-ink">{t('weight.progress')}</span>
+            <span className="text-label-md text-ink tabular-nums">{formatNumber(progressPct)} %</span>
           </div>
           <div className="w-full h-2.5 rounded-full bg-surface-med overflow-hidden">
             <div className="h-full rounded-full bg-accent transition-all duration-450" style={{ width: `${progressPct}%` }} />
@@ -113,19 +116,19 @@ export function WeightScreen() {
         {/* Line Chart Card */}
         <section className="rounded-card bg-surface p-6 shadow-card flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-title-lg text-ink">Évolution (30 jours)</h2>
+            <h2 className="text-title-lg text-ink">{t('weight.change')}</h2>
             {firstKg !== null && currentKg !== null && (
               <span className="text-label-md text-ink-muted tabular-nums">
-                {formatDecimalFr(firstKg)} → {formatDecimalFr(currentKg)} kg
+                {formatNumber(firstKg, { maximumFractionDigits: 1 })} {language === 'ar' ? '←' : '→'} {formatNumber(currentKg, { maximumFractionDigits: 1 })} kg
               </span>
             )}
           </div>
 
           {chartData.length === 0 ? (
             <div className="h-[150px] flex flex-col items-center justify-center text-center gap-1">
-              <p className="text-title-md text-ink">Aucune pesée enregistrée</p>
+              <p className="text-title-md text-ink">{t('weight.empty')}</p>
               <p className="text-body-md text-ink-muted">
-                Ajoute ton poids pour voir la courbe d&apos;évolution.
+                {t('weight.add')}
               </p>
             </div>
           ) : (
@@ -138,9 +141,9 @@ export function WeightScreen() {
                       <stop offset="100%" stopColor="#2FBF71" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <XAxis dataKey="dateLabel" tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="dateLabel" reversed={language === 'ar'} tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
                   <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
-                  <Tooltip formatter={(v) => [`${v ?? 0} kg`, 'Poids']} />
+                  <Tooltip formatter={(v) => [`${formatNumber(Number(v ?? 0), { maximumFractionDigits: 1 })} kg`, t('weight.tooltip')]} />
                   {targetKg !== null && (
                     <ReferenceLine y={targetKg} stroke="#E5E7EB" strokeDasharray="4 4" />
                   )}
@@ -166,7 +169,7 @@ export function WeightScreen() {
           className="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-6 rounded-full bg-primary text-on-primary hover:opacity-90 text-label-lg"
         >
           <Plus className="w-5 h-5" aria-hidden="true" />
-          Ajouter mon poids
+          {t('weight.addButton')}
         </button>
       </footer>
 
@@ -183,12 +186,12 @@ export function WeightScreen() {
           >
             <div className="flex items-center justify-between">
               <h2 id="add-weight-title" className="text-headline-sm text-ink">
-                Nouvelle pesée
+                {t('weight.new')}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                aria-label="Fermer"
+                aria-label={t('common.close')}
                 className="w-[44px] h-[44px] rounded-full bg-surface-low flex items-center justify-center text-ink"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -196,7 +199,7 @@ export function WeightScreen() {
             </div>
 
             <label className="flex flex-col gap-1">
-              <span className="text-label-md text-ink">Poids (kg)</span>
+              <span className="text-label-md text-ink">{t('common.weight')} (kg)</span>
               <input
                 type="number"
                 step="0.1"
@@ -211,7 +214,7 @@ export function WeightScreen() {
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="text-label-md text-ink">Date</span>
+              <span className="text-label-md text-ink">{t('common.date')}</span>
               <input
                 type="date"
                 value={dateInput}
@@ -227,7 +230,7 @@ export function WeightScreen() {
               disabled={saving}
               className="w-full min-h-[50px] rounded-full bg-primary text-on-primary text-label-lg"
             >
-              {saving ? 'Enregistrement…' : 'Enregistrer'}
+              {saving ? t('common.saving') : t('common.save')}
             </button>
           </form>
         </div>

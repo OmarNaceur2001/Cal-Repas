@@ -1,12 +1,14 @@
 import { Camera, Home, TrendingUp, User, UtensilsCrossed } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router';
+import { useI18n } from '../i18n/useI18n';
 
 export function BottomNav() {
   const navigate = useNavigate();
+  const { t } = useI18n();
 
   return (
     <nav
-      aria-label="Navigation principale"
+      aria-label={t('nav.main')}
       className="sticky bottom-0 z-30 w-full bg-surface border-t border-outline-variant px-2 pt-2 pb-4 grid grid-cols-5 items-center"
     >
       <NavLink
@@ -20,7 +22,7 @@ export function BottomNav() {
         {({ isActive }) => (
           <>
             <Home className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden="true" />
-            <span className="text-label-sm">Accueil</span>
+            <span className="text-label-sm">{t('nav.home')}</span>
           </>
         )}
       </NavLink>
@@ -36,7 +38,7 @@ export function BottomNav() {
         {({ isActive }) => (
           <>
             <TrendingUp className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden="true" />
-            <span className="text-label-sm">Progrès</span>
+            <span className="text-label-sm">{t('nav.progress')}</span>
           </>
         )}
       </NavLink>
@@ -45,7 +47,7 @@ export function BottomNav() {
         <button
           type="button"
           onClick={() => navigate('/scanner')}
-          aria-label="Scanner un repas"
+          aria-label={t('home.scanMeal')}
           className="w-[56px] h-[56px] -mt-6 rounded-full bg-primary text-on-primary shadow-[0_8px_20px_rgba(17,17,17,0.22)] flex items-center justify-center active:scale-95 transition-transform duration-120"
         >
           <Camera className="w-[26px] h-[26px]" strokeWidth={2} aria-hidden="true" />
@@ -63,7 +65,7 @@ export function BottomNav() {
         {({ isActive }) => (
           <>
             <UtensilsCrossed className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden="true" />
-            <span className="text-label-sm">Aliments</span>
+            <span className="text-label-sm">{t('nav.foods')}</span>
           </>
         )}
       </NavLink>
@@ -79,7 +81,7 @@ export function BottomNav() {
         {({ isActive }) => (
           <>
             <User className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden="true" />
-            <span className="text-label-sm">Profil</span>
+            <span className="text-label-sm">{t('nav.profile')}</span>
           </>
         )}
       </NavLink>

@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/useAppState';
 import type { GoalType } from '../types/calrepas';
+import { useI18n } from '../i18n/useI18n';
+import { LanguageSelector } from '../i18n/LanguageSelector';
 
 const GOALS: {
   id: GoalType;
@@ -13,26 +15,27 @@ const GOALS: {
 }[] = [
   {
     id: 'lose',
-    title: 'Perdre du poids',
-    desc: 'Déficit calorique progressif et durable',
+    title: 'goal.lose',
+    desc: 'goal.loseDesc',
     icon: TrendingDown,
   },
   {
     id: 'maintain',
-    title: 'Maintenir',
-    desc: 'Stabiliser ton poids et équilibrer tes macros',
+    title: 'goal.maintain',
+    desc: 'goal.maintainDesc',
     icon: Scale,
   },
   {
     id: 'gain',
-    title: 'Prendre de la masse',
-    desc: 'Surplus maîtrisé riche en protéines',
+    title: 'goal.gain',
+    desc: 'goal.gainDesc',
     icon: Dumbbell,
   },
 ];
 
 export function GoalSelectionScreen() {
   const navigate = useNavigate();
+  const { t, formatNumber } = useI18n();
   const { state, updateOnboarding } = useAppState();
   const [goal, setGoal] = useState<GoalType>(state.onboardingDraft.goal);
 
@@ -57,18 +60,19 @@ export function GoalSelectionScreen() {
           <button
             type="button"
             onClick={() => navigate('/onboarding/profil')}
-            aria-label="Retour"
+            aria-label={t('common.back')}
             className="inline-flex items-center justify-center w-[44px] h-[44px] rounded-full bg-surface text-ink border border-outline-variant shrink-0"
           >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+            <ArrowLeft className="directional-back w-5 h-5" aria-hidden="true" />
           </button>
+          <LanguageSelector />
           <div
             className="flex-1 h-2 rounded-full bg-surface-med overflow-hidden"
             role="progressbar"
             aria-valuenow={66}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="Progression"
+            aria-label={t('onboarding.progress')}
           >
             <div className="h-full w-2/3 rounded-full bg-primary" />
           </div>
@@ -76,9 +80,9 @@ export function GoalSelectionScreen() {
         </header>
 
         <div className="flex flex-col gap-1">
-          <h1 className="text-headline-lg-mobile text-ink">Quel est ton objectif principal ?</h1>
+          <h1 className="text-headline-lg-mobile text-ink">{t('goal.title')}</h1>
           <p className="text-body-md text-ink-muted">
-            Tu pourras ajuster cet objectif à tout moment depuis ton profil.
+            {t('goal.description')}
           </p>
         </div>
 
@@ -104,8 +108,8 @@ export function GoalSelectionScreen() {
                     <Icon className="w-6 h-6" aria-hidden="true" />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <h2 className="text-headline-sm text-ink">{g.title}</h2>
-                    <p className="text-body-md text-ink-muted">{g.desc}</p>
+                    <h2 className="text-headline-sm text-ink">{t(g.title)}</h2>
+                    <p className="text-body-md text-ink-muted">{t(g.desc)}</p>
                   </div>
                 </div>
                 {selected ? (
@@ -120,7 +124,10 @@ export function GoalSelectionScreen() {
 
         {hasMismatch && (
           <p className="rounded-lg bg-macro-carbs-soft text-amber-900 px-4 py-3 text-label-md">
-            Ton objectif sélectionné diffère de ton poids cible ({target} kg vs {curr} kg). Tu pourras le modifier plus tard si besoin.
+            {t('goal.mismatch', {
+              target: formatNumber(target, { maximumFractionDigits: 1 }),
+              current: formatNumber(curr, { maximumFractionDigits: 1 }),
+            })}
           </p>
         )}
       </div>
@@ -131,7 +138,7 @@ export function GoalSelectionScreen() {
           onClick={handleCalculate}
           className="w-full inline-flex items-center justify-center min-h-[52px] px-6 rounded-full bg-primary text-on-primary hover:opacity-90 active:scale-[0.98] transition-transform duration-120 text-label-lg"
         >
-          Calculer mon plan
+          {t('goal.calculate')}
         </button>
       </footer>
     </MobileShell>

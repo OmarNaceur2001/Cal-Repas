@@ -5,8 +5,6 @@ export function toLocalDateKey(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-const SHORT_DAYS_FR = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
-
 export interface WeekDayInfo {
   dateKey: string;
   label: string;
@@ -15,7 +13,7 @@ export interface WeekDayInfo {
   isFuture: boolean;
 }
 
-export function getCurrentWeekDays(referenceDate: Date = new Date()): WeekDayInfo[] {
+export function getCurrentWeekDays(referenceDate: Date = new Date(), locale = 'fr-FR'): WeekDayInfo[] {
   const todayKey = toLocalDateKey(referenceDate);
   const dayOfWeek = referenceDate.getDay(); // 0=Sun .. 6=Sat
   const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
@@ -23,9 +21,10 @@ export function getCurrentWeekDays(referenceDate: Date = new Date()): WeekDayInf
   monday.setHours(0, 0, 0, 0);
   monday.setDate(referenceDate.getDate() + diffToMonday);
 
-  return SHORT_DAYS_FR.map((label, idx) => {
+  return Array.from({ length: 7 }, (_, idx) => {
     const d = new Date(monday);
     d.setDate(monday.getDate() + idx);
+    const label = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(d);
     const dateKey = toLocalDateKey(d);
     return {
       dateKey,
@@ -37,24 +36,8 @@ export function getCurrentWeekDays(referenceDate: Date = new Date()): WeekDayInf
   });
 }
 
-export function formatShortFrenchDate(dateKey: string): string {
+export function formatShortDate(dateKey: string, locale = 'fr-FR'): string {
   const [y, m, d] = dateKey.split('-').map(Number);
   const date = new Date(y, (m || 1) - 1, d || 1);
-  return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-}
-
-export function formatMealDateLabel(dateKey: string, time: string): string {
-  const todayKey = toLocalDateKey();
-  if (dateKey === todayKey) {
-    return `Aujourd'hui à ${time}`;
-  }
-  return `${formatShortFrenchDate(dateKey)} à ${time}`;
-}
-
-export function formatNumberFr(value: number): string {
-  return Math.round(value).toLocaleString('fr-FR');
-}
-
-export function formatDecimalFr(value: number, decimals = 1): string {
-  return value.toFixed(decimals).replace('.', ',');
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date);
 }

@@ -6,11 +6,13 @@ import { useAppState } from '../context/useAppState';
 import { getSupabaseClient } from '../lib/supabase';
 import { getFunctionErrorMessage } from '../lib/functionError';
 import type { MealType } from '../types/calrepas';
+import { useI18n } from '../i18n/useI18n';
 
-const QUICK_CHIPS = ['+ Sauce ajoutée', 'Portion plus grande', 'Changer un ingrédient'] as const;
+const QUICK_CHIP_KEYS = ['correction.quickSauce', 'correction.quickPortion', 'correction.quickIngredient'] as const;
 
 export function CorrectAnalysisScreen() {
   const navigate = useNavigate();
+  const { t, language, formatNumber } = useI18n();
   const { pendingScanPhoto, draftScanMeal, setDraftScanMeal } = useAppState();
   const [correction, setCorrection] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -22,24 +24,28 @@ export function CorrectAnalysisScreen() {
 
   const handleRerun = async () => {
     if (!correction.trim()) {
-      setError('Précise ce qui doit être corrigé avant de relancer.');
+      setError(t('correction.required'));
       return;
     }
     setLoading(true);
     setError(null);
     try {
       const description = draftScanMeal
-        ? `Repas : ${draftScanMeal.name}. Ingrédients identifiés : ${draftScanMeal.items.map((item) => `${item.name}, environ ${item.grams} g`).join('; ')}.`
+        ? t('correction.mealContext', {
+          name: draftScanMeal.name,
+          items: draftScanMeal.items.map((item) => `${item.name} (${formatNumber(item.grams)} ${t('common.gramsShort')})`).join(' · '),
+        })
         : '';
       const { data, error: invokeError } = await getSupabaseClient().functions.invoke('analyze-meal', {
         body: {
           ...(pendingScanPhoto ? { imageDataUrl: pendingScanPhoto } : { text: description }),
           correction: correction.trim(),
           purpose: 'correction',
+          language,
         },
       });
       if (invokeError) throw invokeError;
-      if (!data || typeof data !== 'object') throw new Error('Réponse IA invalide.');
+      if (!data || typeof data !== 'object') throw new Error(t('analysis.invalidResponse'));
       const result = data as {
         is_food?: boolean;
         meal_name?: string;
@@ -48,9 +54,9 @@ export function CorrectAnalysisScreen() {
         error?: string;
       };
       if (result.error) throw new Error(result.error);
-      if (!result.is_food) throw new Error('Le contenu corrigé n’a pas été reconnu comme un repas.');
+      if (!result.is_food) throw new Error(t('describe.notFood'));
       if (!result.meal_name || !Array.isArray(result.items) || result.items.length === 0) {
-        throw new Error('La nouvelle analyse ne contient pas assez de détails nutritionnels.');
+        throw new Error(t('analysis.insufficient'));
       }
       setDraftScanMeal({
         name: result.meal_name,
@@ -74,7 +80,7 @@ export function CorrectAnalysisScreen() {
       });
       navigate('/resultat');
     } catch (err) {
-      setError(await getFunctionErrorMessage(err, 'La correction IA a échoué. Réessaie.'));
+      setError(await getFunctionErrorMessage(err, t, 'correction.failed'));
     } finally {
       setLoading(false);
     }
@@ -85,7 +91,7 @@ export function CorrectAnalysisScreen() {
       {pendingScanPhoto && (
         <img
           src={pendingScanPhoto}
-          alt="Repas à corriger"
+          alt={t('correction.imageAlt')}
           className="absolute inset-0 w-full h-full object-cover opacity-45"
         />
       )}
@@ -100,15 +106,15 @@ export function CorrectAnalysisScreen() {
               <Sparkles className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-headline-sm text-ink">Corriger l&apos;analyse</h1>
-              <p className="text-label-md text-ink-muted">Précise ce qui doit être ajusté</p>
+              <h1 className="text-headline-sm text-ink">{t('correction.title')}</h1>
+              <p className="text-label-md text-ink-muted">{t('correction.description')}</p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => navigate('/resultat')}
-            aria-label="Fermer"
+            aria-label={t('common.close')}
             className="w-[44px] h-[44px] rounded-full bg-surface-low flex items-center justify-center text-ink"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -116,25 +122,25 @@ export function CorrectAnalysisScreen() {
         </header>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-label-md text-ink">Explique l&apos;erreur</span>
+          <span className="text-label-md text-ink">{t('correction.explain')}</span>
           <textarea
             rows={4}
             value={correction}
             onChange={(e) => setCorrection(e.target.value)}
-            placeholder="Ex : C'est du saumon et non du poulet, avec environ 180 g de riz."
+            placeholder={t('correction.placeholder')}
             className="w-full p-4 rounded-lg bg-surface-low border border-outline-variant text-body-md text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none resize-none"
           />
         </label>
 
         <div className="flex flex-wrap gap-2">
-          {QUICK_CHIPS.map((chip) => (
+          {QUICK_CHIP_KEYS.map((key) => (
             <button
-              key={chip}
+              key={key}
               type="button"
-              onClick={() => appendChip(chip)}
+              onClick={() => appendChip(t(key))}
               className="min-h-[36px] px-4 rounded-full bg-surface-low text-ink text-label-md hover:bg-surface-med transition-colors"
             >
-              {chip}
+              {t(key)}
             </button>
           ))}
         </div>
@@ -152,7 +158,7 @@ export function CorrectAnalysisScreen() {
           className="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-6 rounded-full bg-primary text-on-primary hover:opacity-90 text-label-lg"
         >
           <RefreshCw className="w-5 h-5" aria-hidden="true" />
-          {loading ? 'Nouvelle analyse…' : 'Relancer l’analyse'}
+          {loading ? t('correction.newAnalysis') : t('correction.retryAnalysis')}
         </button>
       </section>
     </MobileShell>

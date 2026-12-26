@@ -7,6 +7,7 @@ import { useAppState } from '../context/useAppState';
 import { getSupabaseClient } from '../lib/supabase';
 import { getFunctionErrorMessage } from '../lib/functionError';
 import type { MealType } from '../types/calrepas';
+import { useI18n } from '../i18n/useI18n';
 
 interface SpeechResultLike {
   0: { transcript: string };
@@ -26,6 +27,7 @@ interface SpeechRecognitionLike {
 
 export function DescribeMealScreen() {
   const navigate = useNavigate();
+  const { t, language } = useI18n();
   const { setDraftScanMeal } = useAppState();
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
@@ -51,8 +53,7 @@ export function DescribeMealScreen() {
     const rec = new SpeechRecognitionCtor();
     recognitionRef.current = rec;
     const processedResultIndexes = new Set<number>();
-    const browserLanguage = (navigator.language || 'fr-FR').toLowerCase();
-    rec.lang = browserLanguage.startsWith('ar') ? 'ar-TN' : 'fr-FR';
+    rec.lang = language === 'ar' ? 'ar-TN' : language === 'fr' ? 'fr-FR' : 'en-US';
     rec.interimResults = false;
     rec.continuous = false;
 
@@ -73,11 +74,11 @@ export function DescribeMealScreen() {
     };
     rec.onerror = (event) => {
       const messages: Record<string, string> = {
-        'not-allowed': 'Autorise le microphone dans les paramètres du navigateur.',
-        'no-speech': 'Aucune parole détectée. Réessaie plus près du microphone.',
-        'network': 'Le service de reconnaissance vocale est indisponible.',
+        'not-allowed': t('describe.microphone'),
+        'no-speech': t('describe.noSpeech'),
+        'network': t('describe.voiceNetwork'),
       };
-      setError(messages[event?.error ?? ''] || 'La dictée a échoué. Tu peux saisir le texte manuellement.');
+      setError(messages[event?.error ?? ''] || t('describe.dictationFailed'));
       setListening(false);
     };
     rec.onend = () => setListening(false);
@@ -88,23 +89,23 @@ export function DescribeMealScreen() {
       setListening(true);
     } catch {
       setListening(false);
-      setError('Impossible de démarrer le microphone. Réessaie.');
+      setError(t('describe.microphoneStart'));
     }
   };
 
   const handleEstimate = async () => {
     if (!text.trim()) {
-      setError('Décris ce que tu as mangé pour lancer une estimation.');
+      setError(t('describe.required'));
       return;
     }
     setError(null);
     setEstimating(true);
     try {
       const { data, error: invokeError } = await getSupabaseClient().functions.invoke('analyze-meal', {
-        body: { text: text.trim(), purpose: 'description' },
+          body: { text: text.trim(), purpose: 'description', language },
       });
       if (invokeError) throw invokeError;
-      if (!data || typeof data !== 'object') throw new Error('Réponse IA invalide.');
+      if (!data || typeof data !== 'object') throw new Error(t('analysis.invalidResponse'));
       const result = data as {
         is_food?: boolean;
         meal_name?: string;
@@ -113,9 +114,9 @@ export function DescribeMealScreen() {
         error?: string;
       };
       if (result.error) throw new Error(result.error);
-      if (!result.is_food) throw new Error('Aucun repas reconnu. Ajoute des détails puis réessaie.');
+      if (!result.is_food) throw new Error(t('describe.notFood'));
       if (!result.meal_name || !Array.isArray(result.items) || result.items.length === 0) {
-        throw new Error('Aucun ingrédient exploitable n’a été reconnu.');
+        throw new Error(t('describe.noIngredient'));
       }
       setDraftScanMeal({
         name: result.meal_name,
@@ -137,7 +138,7 @@ export function DescribeMealScreen() {
       });
       navigate('/resultat');
     } catch (err) {
-      setError(await getFunctionErrorMessage(err, 'Impossible d’estimer ce repas pour le moment.'));
+      setError(await getFunctionErrorMessage(err, t, 'describe.estimateError'));
     } finally {
       setEstimating(false);
     }
@@ -146,16 +147,16 @@ export function DescribeMealScreen() {
   return (
     <MobileShell className="px-5 py-6 justify-between">
       <div className="flex flex-col gap-6">
-        <HeaderBar title="Décrire un repas" />
+        <HeaderBar title={t('describe.title')} />
 
         <section className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-3">
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-md text-ink-muted">Qu&apos;as-tu mangé ?</span>
+            <span className="text-label-md text-ink-muted">{t('describe.question')}</span>
             <textarea
               rows={4}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Ex : 2 œufs pochés, une tranche de pain complet et un demi-avocat"
+              placeholder={t('describe.placeholder')}
               className="w-full p-3 rounded-lg bg-surface-low border-0 text-body-md text-ink placeholder:text-ink-muted focus:outline-none resize-none"
             />
           </label>
@@ -176,7 +177,7 @@ export function DescribeMealScreen() {
                 }`}
               >
                 <Mic className="w-5 h-5 text-accent" aria-hidden="true" />
-                <span>{listening ? 'Arrêter' : 'Dicter'}</span>
+                <span>{listening ? t('describe.stop') : t('describe.dictate')}</span>
               </button>
             ) : (
               <div />
@@ -189,15 +190,15 @@ export function DescribeMealScreen() {
               className="inline-flex items-center gap-1.5 min-h-[44px] px-5 rounded-full bg-primary text-on-primary text-label-lg hover:opacity-90"
             >
               <Sparkles className="w-[18px] h-[18px]" aria-hidden="true" />
-              <span>{estimating ? 'Analyse…' : 'Estimer'}</span>
+              <span>{estimating ? t('describe.analyzing') : t('describe.estimate')}</span>
             </button>
           </div>
         </section>
 
         <section className="rounded-card bg-surface p-5 shadow-card text-center flex flex-col gap-1.5">
-          <p className="text-title-md text-ink">Estimation nutritionnelle par IA</p>
+          <p className="text-title-md text-ink">{t('aiConsent.title')}</p>
           <p className="text-body-md text-ink-muted">
-            Tu pourras ajuster les grammes et les ingrédients sur l&apos;écran de résultat.
+            {t('describe.help')}
           </p>
         </section>
       </div>

@@ -4,17 +4,20 @@ import { useNavigate } from 'react-router';
 import { HeaderBar } from '../components/HeaderBar';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/useAppState';
-import { formatNumberFr, toLocalDateKey } from '../lib/date';
+import { toLocalDateKey } from '../lib/date';
 import { useLocalToday } from '../lib/useLocalToday';
+import { getLocalizedClientError } from '../lib/functionError';
+import { useI18n } from '../i18n/useI18n';
 
 const QUICK_AMOUNTS = [
-  { ml: 250, label: '1 verre' },
-  { ml: 500, label: 'Petite bouteille' },
-  { ml: 750, label: 'Gourde' },
+  { ml: 250, label: 'hydration.glass' },
+  { ml: 500, label: 'hydration.smallBottle' },
+  { ml: 750, label: 'hydration.bottle' },
 ] as const;
 
 export function HydrationScreen() {
   const navigate = useNavigate();
+  const { t, formatNumber } = useI18n();
   const { state, saveWaterForDate } = useAppState();
   const today = useLocalToday();
   const todayKey = toLocalDateKey(today);
@@ -63,7 +66,7 @@ export function HydrationScreen() {
       await saveWaterForDate(todayKey, waterMl);
       navigate(-1);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Impossible d’enregistrer ton hydratation.');
+      setSaveError(getLocalizedClientError(error, t, 'hydration.saveError'));
     } finally {
       setSaving(false);
     }
@@ -79,13 +82,13 @@ export function HydrationScreen() {
     <MobileShell className="px-5 py-6 justify-between">
       <div className="flex flex-col gap-6">
         <HeaderBar
-          title="Hydratation"
+          title={t('hydration.title')}
           right={
             <button
               type="button"
               onClick={handleUndo}
               disabled={history.length === 0}
-              aria-label="Annuler le dernier ajout"
+              aria-label={t('hydration.undo')}
               className="w-[44px] h-[44px] rounded-full bg-surface text-ink border border-outline-variant flex items-center justify-center disabled:opacity-40"
             >
               <RotateCcw className="w-5 h-5" aria-hidden="true" />
@@ -114,17 +117,17 @@ export function HydrationScreen() {
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
               <Droplet className="w-6 h-6 text-macro-fat mb-1" aria-hidden="true" />
               <span className="text-headline-lg-mobile text-ink tabular-nums">
-                {formatNumberFr(waterMl)} ml
+                {formatNumber(waterMl)} ml
               </span>
               <span className="text-label-md text-ink-muted tabular-nums">
-                sur {formatNumberFr(goalMl)} ml
+                {t('home.waterGoal', { amount: formatNumber(goalMl) })}
               </span>
             </div>
           </div>
 
           <div
             className="flex items-center justify-center gap-2 flex-wrap"
-            aria-label={`${filledGlasses} verres sur ${totalGlasses} bus`}
+            aria-label={t('hydration.progress', { filled: formatNumber(filledGlasses), total: formatNumber(totalGlasses) })}
           >
             {Array.from({ length: totalGlasses }).map((_, i) => (
               <GlassWater
@@ -138,7 +141,7 @@ export function HydrationScreen() {
 
         {/* Quick-add buttons */}
         <section className="flex flex-col gap-2">
-          <h2 className="text-title-lg text-ink">Ajout rapide</h2>
+          <h2 className="text-title-lg text-ink">{t('hydration.quickAdd')}</h2>
           <div className="grid grid-cols-3 gap-2">
             {QUICK_AMOUNTS.map((item) => (
               <button
@@ -148,7 +151,7 @@ export function HydrationScreen() {
                 className="min-h-[72px] rounded-card bg-surface p-3 shadow-card flex flex-col items-center justify-center gap-1 hover:bg-surface-low active:scale-95 transition-transform"
               >
                 <span className="text-title-lg text-ink tabular-nums">+ {item.ml} ml</span>
-                <span className="text-label-sm text-ink-muted">{item.label}</span>
+                <span className="text-label-sm text-ink-muted">{t(item.label)}</span>
               </button>
             ))}
           </div>
@@ -165,15 +168,15 @@ export function HydrationScreen() {
             max={5000}
             value={customMl}
             onChange={(e) => setCustomMl(e.target.value)}
-            placeholder="Quantité personnalisée (ml)"
-            aria-label="Quantité personnalisée en ml"
+            placeholder={t('hydration.custom')}
+            aria-label={t('hydration.customLabel')}
             className="flex-1 min-h-[44px] px-3 rounded-lg bg-surface-low text-body-md text-ink placeholder:text-ink-muted focus:outline-none"
           />
           <button
             type="submit"
             className="min-h-[44px] px-5 rounded-full bg-surface-low text-ink text-label-lg hover:bg-surface-med"
           >
-            Ajouter
+            {t('common.add')}
           </button>
         </form>
       </div>
@@ -186,7 +189,7 @@ export function HydrationScreen() {
           onClick={handleSave}
           className="w-full min-h-[52px] px-6 rounded-full bg-primary text-on-primary text-label-lg hover:opacity-90"
         >
-          {saving ? 'Enregistrement…' : 'Enregistrer l’hydratation'}
+          {saving ? t('common.saving') : t('hydration.save')}
         </button>
       </footer>
     </MobileShell>

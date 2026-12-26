@@ -4,16 +4,18 @@ import { useNavigate } from 'react-router';
 import { CalRepasLogo } from '../components/CalRepasLogo';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/useAppState';
-import { formatDecimalFr, formatNumberFr, getCurrentWeekDays, toLocalDateKey } from '../lib/date';
+import { getCurrentWeekDays, toLocalDateKey } from '../lib/date';
 import { computeMealTotals } from '../lib/nutrition';
 import { useLocalToday } from '../lib/useLocalToday';
+import { useI18n } from '../i18n/useI18n';
 
 export function HomeScreen() {
   const navigate = useNavigate();
   const { state } = useAppState();
+  const { t, language, formatNumber, formatTime, plural } = useI18n();
   const today = useLocalToday();
   const todayKey = toLocalDateKey(today);
-  const weekDays = useMemo(() => getCurrentWeekDays(today), [today]);
+  const weekDays = useMemo(() => getCurrentWeekDays(today, language === 'fr' ? 'fr-FR' : language), [today, language]);
   const [selectedDateState, setSelectedDate] = useState<string | null>(null);
   const selectedDate = selectedDateState && weekDays.some((day) => day.dateKey === selectedDateState)
     ? selectedDateState
@@ -86,15 +88,15 @@ export function HomeScreen() {
             type="button"
             onClick={() => navigate('/progres')}
             className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface shadow-card"
-            aria-label={`Série en cours : ${streakDays} jours`}
+            aria-label={plural({ zero: 'home.streak.zero', one: 'home.streak.one', two: 'home.streak.two', few: 'home.streak.few', many: 'home.streak.many', other: 'home.streak.other' }, streakDays)}
           >
             <Flame className="w-[18px] h-[18px] text-macro-carbs fill-macro-carbs" aria-hidden="true" />
-            <span className="text-label-lg text-ink tabular-nums">{streakDays} j</span>
+            <span className="text-label-lg text-ink tabular-nums">{plural({ zero: 'common.day.zero', one: 'common.day.one', two: 'common.day.two', few: 'common.day.few', many: 'common.day.many', other: 'common.day.other' }, streakDays)}</span>
           </button>
         </header>
 
         {/* Week Day Selector */}
-        <nav aria-label="Jours de la semaine" className="grid grid-cols-7 gap-1 pt-1">
+        <nav aria-label={t('home.weekdays')} className="grid grid-cols-7 gap-1 pt-1">
           {weekDays.map((day) => {
             const active = day.dateKey === selectedDate;
             return (
@@ -119,16 +121,16 @@ export function HomeScreen() {
         <section className="rounded-card bg-surface p-6 shadow-card flex items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
             <span className="text-display-lg-mobile text-ink tabular-nums">
-              {formatNumberFr(remainingKcal)}
+              {formatNumber(remainingKcal)}
             </span>
-            <span className="text-body-md text-ink-muted">calories restantes</span>
+            <span className="text-body-md text-ink-muted">{t('home.remaining')}</span>
             <div className="flex items-center gap-2 pt-1">
               <span className="text-label-md text-ink tabular-nums">
-                {formatNumberFr(dayTotals.kcal)} consommées
+                {formatNumber(dayTotals.kcal)} {t('home.consumed')}
               </span>
               <span className="text-outline-variant">·</span>
               <span className="text-label-md text-ink-muted tabular-nums">
-                {formatNumberFr(targetKcal)} obj.
+                {formatNumber(targetKcal)} {t('home.targetShort')}
               </span>
             </div>
           </div>
@@ -157,7 +159,7 @@ export function HomeScreen() {
         <section className="grid grid-cols-3 gap-2">
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <span className="text-headline-sm text-ink tabular-nums">{Math.round(dayTotals.carbs)} g</span>
-            <span className="text-label-md text-ink-muted">Glucides</span>
+            <span className="text-label-md text-ink-muted">{t('common.carbs')}</span>
             <div className="w-full h-1.5 rounded-full bg-surface-med overflow-hidden mt-1">
               <div
                 className="h-full rounded-full bg-macro-carbs transition-all duration-450"
@@ -169,7 +171,7 @@ export function HomeScreen() {
 
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <span className="text-headline-sm text-ink tabular-nums">{Math.round(dayTotals.protein)} g</span>
-            <span className="text-label-md text-ink-muted">Protéines</span>
+            <span className="text-label-md text-ink-muted">{t('common.protein')}</span>
             <div className="w-full h-1.5 rounded-full bg-surface-med overflow-hidden mt-1">
               <div
                 className="h-full rounded-full bg-macro-protein transition-all duration-450"
@@ -181,7 +183,7 @@ export function HomeScreen() {
 
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <span className="text-headline-sm text-ink tabular-nums">{Math.round(dayTotals.fat)} g</span>
-            <span className="text-label-md text-ink-muted">Lipides</span>
+            <span className="text-label-md text-ink-muted">{t('common.fat')}</span>
             <div className="w-full h-1.5 rounded-full bg-surface-med overflow-hidden mt-1">
               <div
                 className="h-full rounded-full bg-macro-fat transition-all duration-450"
@@ -204,10 +206,10 @@ export function HomeScreen() {
             </div>
             <div className="flex flex-col">
               <span className="text-title-md text-ink tabular-nums">
-                Hydratation · {formatNumberFr(waterTodayMl)} ml
+                {t('hydration.title')} · {formatNumber(waterTodayMl)} ml
               </span>
               <span className="text-label-md text-ink-muted tabular-nums">
-                Objectif : {formatNumberFr(waterGoal)} ml
+                {t('home.waterGoal', { amount: formatNumber(waterGoal) })}
               </span>
             </div>
           </div>
@@ -217,9 +219,9 @@ export function HomeScreen() {
         {/* Meals of the Day */}
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-title-lg text-ink">Repas du jour</h2>
+            <h2 className="text-title-lg text-ink">{t('home.mealsToday')}</h2>
             <span className="text-label-md text-ink-muted tabular-nums">
-              {dayMeals.length} {dayMeals.length > 1 ? 'repas' : 'repas'}
+              {plural({ zero: 'home.meal.zero', one: 'home.meal.one', two: 'home.meal.two', few: 'home.meal.few', many: 'home.meal.many', other: 'home.meal.other' }, dayMeals.length)}
             </span>
           </div>
 
@@ -228,15 +230,15 @@ export function HomeScreen() {
               <div className="w-12 h-12 rounded-full bg-surface-low flex items-center justify-center text-ink-muted">
                 <Utensils className="w-6 h-6" aria-hidden="true" />
               </div>
-              <h3 className="text-title-lg text-ink">Aucun repas enregistré</h3>
+              <h3 className="text-title-lg text-ink">{t('home.noMeals')}</h3>
               <p className="text-body-md text-ink-muted">
-                Appuie sur Scanner pour ajouter ton premier repas de la journée.
+                {t('home.firstMeal')}
               </p>
             </div>
           ) : (
             <div className="flex flex-col gap-2">
               {dayMeals.map((meal) => {
-                const t = computeMealTotals(meal.items, meal.portions);
+                const mealTotals = computeMealTotals(meal.items, meal.portions);
                 return (
                   <button
                     key={meal.id}
@@ -258,14 +260,13 @@ export function HomeScreen() {
                     <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                       <div className="flex items-center justify-between gap-1">
                         <h3 className="text-title-md text-ink truncate">{meal.name}</h3>
-                        <span className="text-label-md text-ink-muted tabular-nums">{meal.time}</span>
+                        <span className="text-label-md text-ink-muted tabular-nums" dir="auto">{formatTime(meal.time)}</span>
                       </div>
                       <span className="text-label-lg text-ink tabular-nums">
-                        {formatNumberFr(t.kcal)} kcal
+                        {formatNumber(mealTotals.kcal)} kcal
                       </span>
                       <span className="text-label-sm text-ink-muted tabular-nums">
-                        G {formatDecimalFr(t.carbs, 0)} g · P {formatDecimalFr(t.protein, 0)} g · L{' '}
-                        {formatDecimalFr(t.fat, 0)} g
+                        {t('common.carbs')} {formatNumber(mealTotals.carbs, { maximumFractionDigits: 0 })} g · {t('common.protein')} {formatNumber(mealTotals.protein, { maximumFractionDigits: 0 })} g · {t('common.fat')} {formatNumber(mealTotals.fat, { maximumFractionDigits: 0 })} g
                       </span>
                     </div>
                   </button>

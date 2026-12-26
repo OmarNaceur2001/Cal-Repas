@@ -13,15 +13,17 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/useAppState';
-import { formatDecimalFr, formatNumberFr } from '../lib/date';
-import { computeItemNutrition, computeMealTotals, MEAL_TYPE_LABELS } from '../lib/nutrition';
+import { computeItemNutrition, computeMealTotals } from '../lib/nutrition';
+import { getLocalizedClientError } from '../lib/functionError';
 import type { MealItem, MealType } from '../types/calrepas';
+import { useI18n } from '../i18n/useI18n';
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 export function MealResultScreen() {
   const navigate = useNavigate();
   const { draftScanMeal, setDraftScanMeal, saveDraftMealToJournal } = useAppState();
+  const { t, formatNumber } = useI18n();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [addIngredientOpen, setAddIngredientOpen] = useState(false);
@@ -35,7 +37,7 @@ export function MealResultScreen() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const meal = draftScanMeal ?? {
-    name: 'Nouveau repas',
+    name: t('meal.defaultName'),
     mealType: 'lunch' as MealType,
     portions: 1,
     items: [],
@@ -80,7 +82,7 @@ export function MealResultScreen() {
       ![grams, kcal, carbs, protein, fat].every(Number.isFinite) ||
       grams <= 0 || grams > 100000 || kcal < 0 || carbs < 0 || protein < 0 || fat < 0
     ) {
-      setSaveError('Renseigne un nom, des grammes valides et toutes les valeurs nutritionnelles.');
+      setSaveError(t('meal.invalidIngredient'));
       return;
     }
     const newItem: MealItem = {
@@ -115,7 +117,7 @@ export function MealResultScreen() {
       setDraftScanMeal(null);
       navigate('/accueil', { replace: true });
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Impossible d’enregistrer ce repas.');
+      setSaveError(getLocalizedClientError(error, t, 'foods.addFailed'));
     } finally {
       setSaving(false);
     }
@@ -130,7 +132,7 @@ export function MealResultScreen() {
         ) : (
           <div className="flex flex-col items-center gap-2 text-ink-muted">
             <Utensils className="w-10 h-10" aria-hidden="true" />
-            <span className="text-label-md">Repas estimé</span>
+            <span className="text-label-md">{t('meal.estimated')}</span>
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/25 pointer-events-none" />
@@ -139,17 +141,17 @@ export function MealResultScreen() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            aria-label="Retour"
+            aria-label={t('common.back')}
             className="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20"
           >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+            <ArrowLeft className="directional-back w-5 h-5" aria-hidden="true" />
           </button>
 
           <div className="flex items-center gap-2 relative">
             <button
               type="button"
               onClick={() => updateDraft({ isFavorite: !meal.isFavorite })}
-              aria-label={meal.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+              aria-label={meal.isFavorite ? t('meal.removeFavorite') : t('meal.addFavorite')}
               className="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20"
             >
               <Heart
@@ -161,7 +163,7 @@ export function MealResultScreen() {
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
-              aria-label="Plus d'options"
+              aria-label={t('meal.moreOptions')}
               className="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20"
             >
               <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
@@ -169,7 +171,7 @@ export function MealResultScreen() {
 
             {menuOpen && (
               <div className="absolute right-0 top-12 w-56 rounded-card bg-surface text-ink p-2 shadow-xl border border-outline-variant z-30">
-                <p className="px-3 py-1.5 text-label-sm text-ink-muted">Type de repas</p>
+                <p className="px-3 py-1.5 text-label-sm text-ink-muted">{t('common.mealType')}</p>
                 {MEAL_TYPES.map((mt) => (
                   <button
                     key={mt}
@@ -182,7 +184,7 @@ export function MealResultScreen() {
                       meal.mealType === mt ? 'bg-accent-soft text-on-accent' : 'hover:bg-surface-low'
                     }`}
                   >
-                    {MEAL_TYPE_LABELS[mt]}
+                    {t(`common.${mt}`)}
                   </button>
                 ))}
               </div>
@@ -204,7 +206,7 @@ export function MealResultScreen() {
             >
               <span className={`w-2 h-2 rounded-full ${dotColor}`} />
               <span className="text-label-md text-ink tabular-nums">
-                {item.name} · {itemKcal} kcal
+                <bdi dir="auto">{item.name}</bdi> · {formatNumber(itemKcal)} kcal
               </span>
             </div>
           );
@@ -218,13 +220,13 @@ export function MealResultScreen() {
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-col gap-1 min-w-0 flex-1">
             <span className="inline-flex w-fit px-3 py-0.5 rounded-full bg-surface-low text-label-md text-ink">
-              {MEAL_TYPE_LABELS[meal.mealType]}
+              {t(`common.${meal.mealType}`)}
             </span>
             <input
               type="text"
               value={meal.name}
               onChange={(e) => updateDraft({ name: e.target.value })}
-              aria-label="Nom du repas"
+              aria-label={t('meal.name')}
               className="text-headline-md text-ink bg-transparent border-0 p-0 focus:outline-none truncate"
             />
           </div>
@@ -239,14 +241,14 @@ export function MealResultScreen() {
               <Flame className="w-6 h-6" aria-hidden="true" />
             </div>
             <div className="flex flex-col">
-              <span className="text-label-md text-ink-muted">Calories estimées</span>
+              <span className="text-label-md text-ink-muted">{t('meal.estimatedCalories')}</span>
               <span className="text-display-lg-mobile text-ink tabular-nums">
-                {formatNumberFr(totals.kcal)}
+                {formatNumber(totals.kcal)}
               </span>
             </div>
           </div>
           <span className="text-label-sm px-3 py-1 rounded-full bg-surface-low text-ink-muted">
-            Estimation
+            {t('meal.estimate')}
           </span>
         </article>
 
@@ -255,28 +257,28 @@ export function MealResultScreen() {
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-macro-carbs" />
-              <span className="text-label-md text-ink-muted">Glucides</span>
+              <span className="text-label-md text-ink-muted">{t('common.carbs')}</span>
             </div>
             <span className="text-headline-sm text-ink tabular-nums">
-              {formatDecimalFr(totals.carbs)} g
+              {formatNumber(totals.carbs, { maximumFractionDigits: 1 })} g
             </span>
           </article>
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-macro-protein" />
-              <span className="text-label-md text-ink-muted">Protéines</span>
+              <span className="text-label-md text-ink-muted">{t('common.protein')}</span>
             </div>
             <span className="text-headline-sm text-ink tabular-nums">
-              {formatDecimalFr(totals.protein)} g
+              {formatNumber(totals.protein, { maximumFractionDigits: 1 })} g
             </span>
           </article>
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-macro-fat" />
-              <span className="text-label-md text-ink-muted">Lipides</span>
+              <span className="text-label-md text-ink-muted">{t('common.fat')}</span>
             </div>
             <span className="text-headline-sm text-ink tabular-nums">
-              {formatDecimalFr(totals.fat)} g
+              {formatNumber(totals.fat, { maximumFractionDigits: 1 })} g
             </span>
           </article>
         </div>
@@ -284,13 +286,13 @@ export function MealResultScreen() {
         {/* Ingredients List */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-title-lg text-ink">Ingrédients</h2>
+            <h2 className="text-title-lg text-ink">{t('common.ingredients')}</h2>
             <button
               type="button"
               onClick={() => setAddIngredientOpen((v) => !v)}
               className="min-h-[36px] px-2 text-label-md text-ink hover:underline"
             >
-              + Ajouter un ingrédient
+              + {t('meal.addIngredient')}
             </button>
           </div>
 
@@ -304,7 +306,7 @@ export function MealResultScreen() {
                 required
                 value={ingName}
                 onChange={(e) => setIngName(e.target.value)}
-                placeholder="Nom de l'ingrédient"
+                placeholder={t('meal.ingredientName')}
                 className="w-full min-h-[42px] px-3 rounded-lg bg-surface-low text-body-md text-ink focus:outline-none"
               />
               <div className="grid grid-cols-5 gap-1.5">
@@ -313,8 +315,8 @@ export function MealResultScreen() {
                   min={1}
                   value={ingGrams}
                   onChange={(e) => setIngGrams(e.target.value)}
-                  placeholder="g"
-                  aria-label="Grammes"
+                  placeholder={t('common.gramsShort')}
+                  aria-label={t('common.grams')}
                   className="min-h-[40px] px-2 rounded-lg bg-surface-low text-label-md text-ink tabular-nums"
                 />
                 <input
@@ -323,7 +325,7 @@ export function MealResultScreen() {
                   value={ingKcal100}
                   onChange={(e) => setIngKcal100(e.target.value)}
                   placeholder="kcal/100g"
-                  aria-label="kcal pour 100g"
+                  aria-label={t('meal.caloriesPer100')}
                   className="min-h-[40px] px-2 rounded-lg bg-surface-low text-label-md text-ink tabular-nums"
                 />
                 <input
@@ -331,8 +333,8 @@ export function MealResultScreen() {
                   min={0}
                   value={ingCarbs100}
                   onChange={(e) => setIngCarbs100(e.target.value)}
-                  placeholder="G/100g"
-                  aria-label="Glucides pour 100g"
+                  placeholder={`${t('common.carbs')} / 100 g`}
+                  aria-label={`${t('common.carbs')} / 100 g`}
                   className="min-h-[40px] px-2 rounded-lg bg-surface-low text-label-md text-ink tabular-nums"
                 />
                 <input
@@ -340,8 +342,8 @@ export function MealResultScreen() {
                   min={0}
                   value={ingProt100}
                   onChange={(e) => setIngProt100(e.target.value)}
-                  placeholder="P/100g"
-                  aria-label="Protéines pour 100g"
+                  placeholder={`${t('common.protein')} / 100 g`}
+                  aria-label={t('meal.proteinPer100')}
                   className="min-h-[40px] px-2 rounded-lg bg-surface-low text-label-md text-ink tabular-nums"
                 />
                 <input
@@ -349,8 +351,8 @@ export function MealResultScreen() {
                   min={0}
                   value={ingFat100}
                   onChange={(e) => setIngFat100(e.target.value)}
-                  placeholder="L/100g"
-                  aria-label="Lipides pour 100g"
+                  placeholder={`${t('common.fat')} / 100 g`}
+                  aria-label={`${t('common.fat')} / 100 g`}
                   className="min-h-[40px] px-2 rounded-lg bg-surface-low text-label-md text-ink tabular-nums"
                 />
               </div>
@@ -358,16 +360,16 @@ export function MealResultScreen() {
                 type="submit"
                 className="w-full min-h-[42px] rounded-full bg-primary text-on-primary text-label-md"
               >
-                Ajouter
+                {t('common.add')}
               </button>
             </form>
           )}
 
           {meal.items.length === 0 ? (
             <div className="rounded-card bg-surface p-5 shadow-card text-center flex flex-col gap-1">
-              <p className="text-title-md text-ink">Aucun ingrédient pour le moment</p>
+              <p className="text-title-md text-ink">{t('meal.emptyIngredients')}</p>
               <p className="text-body-md text-ink-muted">
-                Ajoute un ingrédient manuellement ou utilise Corriger pour préciser ton repas.
+                {t('meal.emptyIngredientsBody')}
               </p>
             </div>
           ) : (
@@ -379,20 +381,20 @@ export function MealResultScreen() {
                 return (
                   <li key={item.id} className="min-h-[68px] py-2 flex items-center gap-2">
                     <div className="flex flex-col min-w-0 flex-1">
-                      <span className="text-title-md text-ink truncate">{item.name}</span>
+                      <span className="text-title-md text-ink truncate" dir="auto">{item.name}</span>
                       <span className="text-label-sm text-ink-muted tabular-nums">
-                        {unitKcal} kcal × {count} = {itemKcal} kcal
+                        {formatNumber(unitKcal)} kcal × {formatNumber(count)} = {formatNumber(itemKcal)} kcal
                       </span>
                     </div>
                     <div className="flex items-center gap-1 rounded-full bg-surface-low px-1 py-1 shrink-0">
                       <button type="button" onClick={() => handleItemCountChange(item.id, -1)}
-                        disabled={count <= 1} aria-label={`Diminuer la quantité de ${item.name}`}
+                        disabled={count <= 1} aria-label={t('meal.quantityDecrease', { name: item.name })}
                         className="w-7 h-7 rounded-full flex items-center justify-center text-ink disabled:opacity-30">
                         <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                       <span className="min-w-4 text-center text-label-md text-ink tabular-nums">{count}</span>
                       <button type="button" onClick={() => handleItemCountChange(item.id, 1)}
-                        aria-label={`Augmenter la quantité de ${item.name}`}
+                        aria-label={t('meal.quantityIncrease', { name: item.name })}
                         className="w-7 h-7 rounded-full flex items-center justify-center text-ink">
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -403,15 +405,15 @@ export function MealResultScreen() {
                         min={1}
                         value={item.grams}
                         onChange={(e) => handleItemGramsChange(item.id, e.target.value)}
-                        aria-label={`Grammes par unité de ${item.name}`}
+                        aria-label={t('meal.gramsPerUnit', { name: item.name })}
                         className="w-11 p-0 border-0 bg-transparent text-right text-label-md text-ink tabular-nums focus:outline-none"
                       />
-                      <span className="text-label-sm text-ink">g</span>
+                      <span className="text-label-sm text-ink">{t('common.gramsShort')}</span>
                     </label>
                     <button
                       type="button"
                       onClick={() => handleRemoveItem(item.id)}
-                      aria-label={`Supprimer ${item.name}`}
+                      aria-label={t('meal.removeIngredient', { name: item.name })}
                       className="w-[36px] h-[36px] rounded-full flex items-center justify-center text-ink-muted hover:text-error"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -424,7 +426,7 @@ export function MealResultScreen() {
         </div>
 
         <p className="text-label-sm text-ink-muted text-center">
-          Valeurs nutritionnelles estimées à titre indicatif, ne remplace pas un avis médical.
+          {t('meal.medicalNotice')}
         </p>
 
         {saveError && <p role="alert" className="text-label-md text-error">{saveError}</p>}
@@ -437,7 +439,7 @@ export function MealResultScreen() {
             className="inline-flex items-center justify-center gap-2 min-h-[52px] px-4 rounded-full bg-surface text-ink border border-outline-variant hover:bg-surface-low text-label-lg"
           >
             <Sparkles className="w-5 h-5" aria-hidden="true" />
-            Corriger
+            {t('meal.editAnalysis')}
           </button>
           <button
             type="button"
@@ -445,7 +447,7 @@ export function MealResultScreen() {
             onClick={handleSave}
             className="inline-flex items-center justify-center min-h-[52px] px-4 rounded-full bg-primary text-on-primary hover:opacity-90 disabled:opacity-40 text-label-lg"
           >
-            {saving ? 'Enregistrement…' : 'Terminé'}
+            {saving ? t('common.saving') : t('common.done')}
           </button>
         </div>
       </section>

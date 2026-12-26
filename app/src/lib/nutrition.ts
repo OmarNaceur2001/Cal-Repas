@@ -6,26 +6,7 @@ export const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
   moderate: 1.55,
   very_active: 1.725,
 };
-
-export const ACTIVITY_LABELS: Record<ActivityLevel, { title: string; subtitle: string }> = {
-  sedentary: { title: 'Sédentaire', subtitle: "Peu ou pas d'exercice" },
-  light: { title: 'Légèrement actif', subtitle: 'Sport 1 à 2 fois par semaine' },
-  moderate: { title: 'Modérément actif', subtitle: 'Sport 2 à 3 fois par semaine' },
-  very_active: { title: 'Très actif', subtitle: 'Entraînement 4 à 6 fois par semaine' },
-};
-
-export const GOAL_LABELS: Record<GoalType, string> = {
-  lose: 'Perdre du poids',
-  maintain: 'Maintenir',
-  gain: 'Prendre de la masse',
-};
-
-export const MEAL_TYPE_LABELS = {
-  breakfast: 'Petit-déjeuner',
-  lunch: 'Déjeuner',
-  dinner: 'Dîner',
-  snack: 'Collation',
-} as const;
+const VALID_GOALS = new Set<GoalType>(['lose', 'maintain', 'gain']);
 
 export function minKcalForSex(sex: Sex): number {
   return sex === 'female' ? 1200 : 1500;
@@ -80,7 +61,7 @@ export function calculateDailyPlan(params: {
   if (!Object.hasOwn(ACTIVITY_MULTIPLIERS, params.activityLevel)) {
     throw new RangeError('Activity level is invalid.');
   }
-  if (!Object.hasOwn(GOAL_LABELS, params.goal)) throw new RangeError('Goal is invalid.');
+  if (!VALID_GOALS.has(params.goal)) throw new RangeError('Goal is invalid.');
   assertRange('Target weight', params.targetWeightKg, 30, 300);
   const bmr = calculateBmr(params.sex, params.currentWeightKg, params.heightCm, params.age);
   const tdee = bmr * ACTIVITY_MULTIPLIERS[params.activityLevel];

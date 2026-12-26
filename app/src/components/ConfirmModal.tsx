@@ -1,4 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react';
+import { useI18n } from '../i18n/useI18n';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -16,11 +17,12 @@ export function ConfirmModal({
   title,
   description,
   confirmLabel,
-  cancelLabel = 'Annuler',
+  cancelLabel,
   danger = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const { t } = useI18n();
   if (!open) return null;
 
   return (
@@ -42,7 +44,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            aria-label="Fermer"
+            aria-label={t('common.close')}
             className="w-[44px] h-[44px] rounded-full bg-surface-low text-ink flex items-center justify-center"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -73,7 +75,7 @@ export function ConfirmModal({
             onClick={onCancel}
             className="w-full min-h-[46px] px-6 rounded-full bg-surface text-ink border border-outline-variant text-label-lg"
           >
-            {cancelLabel}
+            {cancelLabel ?? t('common.cancel')}
           </button>
         </div>
       </div>

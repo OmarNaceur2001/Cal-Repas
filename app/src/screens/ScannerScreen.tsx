@@ -15,11 +15,14 @@ import { AiConsentModal } from '../components/AiConsentModal';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/useAppState';
 import { compressImageFile } from '../lib/image';
+import { getLocalizedClientError } from '../lib/functionError';
+import { useI18n } from '../i18n/useI18n';
 
 const MAX_CAPTURE_DIMENSION = 1280;
 
 export function ScannerScreen() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const { state, acceptAiConsent, setPendingScanPhoto } = useAppState();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -49,7 +52,7 @@ export function ScannerScreen() {
   const startWebCamera = useCallback(async () => {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraDenied(true);
-      setCameraMessage('La caméra nécessite HTTPS ou localhost. Tu peux toujours choisir une photo depuis la galerie.');
+      setCameraMessage(t('scanner.cameraHttps'));
       return;
     }
 
@@ -70,7 +73,7 @@ export function ScannerScreen() {
       }
 
       const video = videoRef.current;
-      if (!video) throw new Error('La prévisualisation de la caméra est indisponible.');
+      if (!video) throw new Error(t('scanner.previewUnavailable'));
 
       streamRef.current = stream;
       // Attach this stream once. Reassigning srcObject can interrupt play().
@@ -93,7 +96,7 @@ export function ScannerScreen() {
           };
           const onError = () => {
             cleanup();
-            reject(new Error('Impossible de charger l’aperçu de la caméra.'));
+            reject(new Error(t('scanner.previewUnavailable')));
           };
           metadataCleanupRef.current = cancel;
           video.addEventListener('loadedmetadata', onLoadedMetadata, { once: true });
@@ -136,13 +139,11 @@ export function ScannerScreen() {
       setCameraDenied(true);
       setCameraMessage(
         name === 'NotAllowedError' || name === 'SecurityError'
-          ? 'Autorisation caméra refusée. Autorise la caméra dans les paramètres du navigateur, ou choisis une photo dans la galerie.'
-          : error instanceof Error
-            ? error.message
-            : 'Impossible d’ouvrir la caméra. Vérifie les permissions ou choisis une photo depuis la galerie.',
+          ? t('scanner.permissionDenied')
+          : getLocalizedClientError(error, t, 'scanner.cameraOpenFailed'),
       );
     }
-  }, []);
+  }, [t]);
   useEffect(() => {
     if (isNative) return;
     const timer = window.setTimeout(() => void startWebCamera(), 0);
@@ -170,7 +171,7 @@ export function ScannerScreen() {
       stopWebCamera();
       navigate('/analyse');
     } catch (error) {
-      setFileError(error instanceof Error ? error.message : 'Impossible de préparer cette photo.');
+      setFileError(getLocalizedClientError(error, t, 'scanner.photoPrepareFailed'));
     } finally {
       setCapturing(false);
     }
@@ -185,7 +186,7 @@ export function ScannerScreen() {
   const captureWebFrame = async () => {
     const video = videoRef.current;
     if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
-      setFileError(cameraMessage ?? 'La caméra n’est pas prête. Réessaie ou choisis une photo depuis la galerie.');
+      setFileError(cameraMessage ?? t('scanner.cameraNotReady'));
       return;
     }
 
@@ -195,14 +196,14 @@ export function ScannerScreen() {
     canvas.height = Math.max(1, Math.round(video.videoHeight * ratio));
     const context = canvas.getContext('2d');
     if (!context) {
-      setFileError('Le navigateur ne peut pas capturer cette image.');
+      setFileError(t('scanner.browserCaptureFailed'));
       return;
     }
 
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
     if (!blob) {
-      setFileError('Impossible de créer la photo. Réessaie.');
+      setFileError(t('scanner.photoCreateFailed'));
       return;
     }
     await prepareImage(new File([blob], 'calrepas-' + Date.now() + '.jpg', { type: 'image/jpeg' }));
@@ -221,16 +222,16 @@ export function ScannerScreen() {
         correctOrientation: true,
         allowEditing: false,
       });
-      if (!photo.webPath) throw new Error('La caméra n’a pas retourné de photo. Réessaie.');
+      if (!photo.webPath) throw new Error(t('scanner.photoCreateFailed'));
       const response = await fetch(photo.webPath);
-      if (!response.ok) throw new Error('Impossible de lire la photo prise avec la caméra.');
+      if (!response.ok) throw new Error(t('scanner.photoReadFailed'));
       const blob = await response.blob();
       const file = new File([blob], 'calrepas-' + Date.now() + '.jpg', { type: blob.type || 'image/jpeg' });
       const dataUrl = await compressImageFile(file, MAX_CAPTURE_DIMENSION);
       setPendingScanPhoto(dataUrl);
       navigate('/analyse');
     } catch (error) {
-      setFileError(error instanceof Error ? error.message : 'Impossible d’ouvrir la caméra.');
+      setFileError(getLocalizedClientError(error, t, 'scanner.cameraOpenFailed'));
     } finally {
       setCapturing(false);
     }
@@ -274,7 +275,7 @@ export function ScannerScreen() {
           ref={videoRef}
           muted
           playsInline
-          aria-label="Aperçu en direct de la caméra"
+          aria-label={t('scanner.livePreview')}
           className="absolute inset-0 w-full h-full object-cover opacity-55 pointer-events-none"
         />
       )}
@@ -288,14 +289,14 @@ export function ScannerScreen() {
             stopWebCamera();
             navigate('/accueil');
           }}
-          aria-label="Fermer le scanner"
+          aria-label={t('scanner.close')}
           className="w-[44px] h-[44px] rounded-full bg-black/50 text-white flex items-center justify-center border border-white/20"
         >
           <X className="w-5 h-5" aria-hidden="true" />
         </button>
 
         <div className="px-4 py-1.5 rounded-full bg-black/50 border border-white/20">
-          <span className="text-label-md text-white">Place ton repas dans le cadre</span>
+          <span className="text-label-md text-white">{t('scanner.inFrame')}</span>
         </div>
 
         <div className="w-[44px] h-[44px] rounded-full bg-black/50 text-white flex items-center justify-center border border-white/20" aria-hidden="true">
@@ -309,9 +310,9 @@ export function ScannerScreen() {
             <div className="w-12 h-12 rounded-full bg-error-soft text-error flex items-center justify-center">
               <Camera className="w-6 h-6" aria-hidden="true" />
             </div>
-            <h2 className="text-headline-sm text-ink">Accès à la caméra indisponible</h2>
+            <h2 className="text-headline-sm text-ink">{t('scanner.cameraUnavailable')}</h2>
             <p className="text-body-md text-ink-muted">
-              {cameraMessage ?? 'Autorise la caméra dans les réglages de ton appareil, ou importe une photo depuis la galerie.'}
+              {cameraMessage ?? t('scanner.cameraHelp')}
             </p>
             <button
               type="button"
@@ -322,14 +323,14 @@ export function ScannerScreen() {
               }}
               className="w-full min-h-[48px] rounded-full bg-primary text-on-primary text-label-lg"
             >
-              Réessayer
+              {t('scanner.retry')}
             </button>
             <button
               type="button"
               onClick={handleGallery}
               className="w-full min-h-[44px] rounded-full border border-outline-variant text-ink text-label-lg"
             >
-              Choisir depuis la galerie
+              {t('scanner.chooseGallery')}
             </button>
           </div>
         ) : (
@@ -341,8 +342,8 @@ export function ScannerScreen() {
             {isNative && <Camera className="w-10 h-10 text-white/40 mb-2" aria-hidden="true" />}
             <p className="text-label-md text-white/80 text-center max-w-[220px]">
               {isNative
-                ? 'Appuie sur le bouton pour ouvrir la caméra de ton appareil.'
-                : 'Place ton repas dans le cadre, puis prends la photo.'}
+                ? t('scanner.openCamera')
+                : t('scanner.cameraPlace')}
             </p>
           </div>
         )}
@@ -356,7 +357,7 @@ export function ScannerScreen() {
             className="min-h-[48px] px-1 py-1.5 rounded-lg bg-white text-[#111111] flex flex-col items-center justify-center gap-0.5"
           >
             <ScanLine className="w-[18px] h-[18px]" aria-hidden="true" />
-            <span className="text-label-sm leading-tight text-center">Scanner un plat</span>
+            <span className="text-label-sm leading-tight text-center">{t('scanner.scanDish')}</span>
           </button>
 
           <button
@@ -365,7 +366,7 @@ export function ScannerScreen() {
             className="min-h-[48px] px-1 py-1.5 rounded-lg text-white hover:bg-white/10 flex flex-col items-center justify-center gap-0.5"
           >
             <Barcode className="w-[18px] h-[18px]" aria-hidden="true" />
-            <span className="text-label-sm leading-tight text-center">Code-barres</span>
+            <span className="text-label-sm leading-tight text-center">{t('scanner.barcode')}</span>
           </button>
 
           <button
@@ -374,7 +375,7 @@ export function ScannerScreen() {
             className="min-h-[48px] px-1 py-1.5 rounded-lg text-white hover:bg-white/10 flex flex-col items-center justify-center gap-0.5"
           >
             <ImageIcon className="w-[18px] h-[18px]" aria-hidden="true" />
-            <span className="text-label-sm leading-tight text-center">Galerie</span>
+            <span className="text-label-sm leading-tight text-center">{t('scanner.gallery')}</span>
           </button>
 
           <button
@@ -383,7 +384,7 @@ export function ScannerScreen() {
             className="min-h-[48px] px-1 py-1.5 rounded-lg text-white hover:bg-white/10 flex flex-col items-center justify-center gap-0.5"
           >
             <FileEdit className="w-[18px] h-[18px]" aria-hidden="true" />
-            <span className="text-label-sm leading-tight text-center">Décrire</span>
+            <span className="text-label-sm leading-tight text-center">{t('scanner.describe')}</span>
           </button>
         </div>
 
@@ -392,7 +393,7 @@ export function ScannerScreen() {
             type="button"
             disabled={capturing}
             onClick={handleShutter}
-            aria-label="Prendre une photo"
+            aria-label={t('scanner.shutter')}
             className="w-[76px] h-[76px] rounded-full border-4 border-white p-1 flex items-center justify-center active:scale-95 transition-transform duration-120 disabled:opacity-50"
           >
             <span className="w-full h-full rounded-full bg-white block" />

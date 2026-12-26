@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AndroidBackHandler } from './components/AndroidBackHandler';
 import { AppStateProvider } from './context/AppStateContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { I18nProvider } from './i18n/I18nContext';
+import { useI18n } from './i18n/useI18n';
 
 const AnalysingScreen = lazy(() => import('./screens/AnalysingScreen').then((module) => ({ default: module.AnalysingScreen })));
 const AuthScreen = lazy(() => import('./screens/AuthScreen').then((module) => ({ default: module.AuthScreen })));
@@ -35,10 +37,11 @@ const SettingsScreen = lazy(() => import('./screens/LibraryProfileScreens').then
 const TermsScreen = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.TermsScreen })));
 
 function AppRoutes() {
+  const { t } = useI18n();
   return (
     <>
       <AndroidBackHandler />
-      <Suspense fallback={<div role="status" aria-live="polite" className="min-h-[100dvh] flex items-center justify-center bg-bg text-ink">Chargement…</div>}>
+      <Suspense fallback={<div role="status" aria-live="polite" className="min-h-[100dvh] flex items-center justify-center bg-bg text-ink">{t('common.loading')}</div>}>
       <Routes>
         <Route path="/" element={<SplashScreen />} />
         <Route path="/bienvenue" element={<WelcomeCarouselScreen />} />
@@ -81,13 +84,15 @@ function AppRoutes() {
 
 function App() {
   return (
-    <ThemeProvider>
-      <AppStateProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
-      </AppStateProvider>
-    </ThemeProvider>
+    <I18nProvider>
+      <ThemeProvider>
+        <AppStateProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </AppStateProvider>
+      </ThemeProvider>
+    </I18nProvider>
   );
 }
 

@@ -11,6 +11,8 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/useAppState';
+import { useI18n } from '../i18n/useI18n';
+import { getLocalizedClientError } from '../lib/functionError';
 
 interface DetectedBarcode {
   rawValue: string;
@@ -37,6 +39,7 @@ interface OpenFoodFactsResponse {
 export function BarcodeScannerScreen() {
   const navigate = useNavigate();
   const { setDraftScanMeal } = useAppState();
+  const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const zxingControlsRef = useRef<{ stop: () => void } | null>(null);
@@ -45,7 +48,7 @@ export function BarcodeScannerScreen() {
   const [manualCode, setManualCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [cameraMessage, setCameraMessage] = useState('Recherche d’un code-barres…');
+  const [cameraMessage, setCameraMessage] = useState(() => t('barcode.searching'));
 
   const stopCamera = useCallback(async () => {
     zxingControlsRef.current?.stop();
@@ -66,7 +69,7 @@ export function BarcodeScannerScreen() {
   const lookupProduct = useCallback(async (rawCode: string) => {
     const code = rawCode.replace(/\s+/g, '');
     if (!/^\d{8,14}$/.test(code)) {
-      setError('Entre un code-barres valide de 8 à 14 chiffres.');
+      setError(t('barcode.invalid'));
       return;
     }
 
@@ -78,11 +81,11 @@ export function BarcodeScannerScreen() {
         'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json?fields=product_name,brands,serving_size,nutriments',
         { headers: { Accept: 'application/json' } },
       );
-      if (!response.ok) throw new Error('Le catalogue Open Food Facts ne répond pas. Réessaie dans un instant.');
+      if (!response.ok) throw new Error(t('barcode.lookupFailed'));
 
       const payload = (await response.json()) as OpenFoodFactsResponse;
       if (payload.status !== 1 || !payload.product) {
-        throw new Error('Produit introuvable. Vérifie le code ou décris ton aliment manuellement.');
+        throw new Error(t('barcode.notFound'));
       }
 
       const product = payload.product;
@@ -100,13 +103,13 @@ export function BarcodeScannerScreen() {
       const fat = readNumber('fat_100g');
 
       if (kcal === null || protein === null || carbs === null || fat === null) {
-        throw new Error('Ce produit existe, mais ses valeurs nutritionnelles sont incomplètes dans Open Food Facts.');
+        throw new Error(t('barcode.incomplete'));
       }
 
       const servingMatch = product.serving_size?.match(/([0-9]+(?:[.,][0-9]+)?)\s*g\b/i);
       const grams = servingMatch ? Number(servingMatch[1].replace(',', '.')) : 100;
       const productName = product.product_name?.trim();
-      if (!productName) throw new Error('Le nom de ce produit est manquant dans le catalogue.');
+      if (!productName) throw new Error(t('barcode.productNameMissing'));
 
       const name = product.brands?.trim()
         ? productName + ' — ' + product.brands.trim()
@@ -131,12 +134,12 @@ export function BarcodeScannerScreen() {
       });
       navigate('/resultat');
     } catch (lookupError) {
-      setError(lookupError instanceof Error ? lookupError.message : 'Impossible de rechercher ce code-barres.');
-      setCameraMessage('La lecture s’est arrêtée. Tu peux corriger le code ou le saisir manuellement.');
+      setError(getLocalizedClientError(lookupError, t, 'barcode.errorSearching'));
+      setCameraMessage(t('barcode.stopped'));
     } finally {
       setLoading(false);
     }
-  }, [navigate, setDraftScanMeal, stopCamera]);
+  }, [navigate, setDraftScanMeal, stopCamera, t]);
 
   const handleManualSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -163,7 +166,7 @@ export function BarcodeScannerScreen() {
         : await BarcodeScanner.requestPermissions();
       if (!active) return;
       if (permission.camera !== 'granted') {
-        throw new Error('Autorisation caméra refusée. Autorise la caméra dans les paramètres de ton appareil.');
+        throw new Error(t('barcode.permission'));
       }
 
       document.body.classList.add('barcode-scanner-active');
@@ -181,12 +184,12 @@ export function BarcodeScannerScreen() {
         ],
         lensFacing: LensFacing.Back,
       });
-      setCameraMessage('Place le code-barres dans le cadre.');
+      setCameraMessage(t('barcode.place'));
     };
 
     const startWebScanner = async () => {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error('La caméra nécessite HTTPS ou localhost. Utilise la saisie manuelle du code-barres.');
+        throw new Error(t('barcode.https'));
       }
 
       const detectorConstructor = (window as unknown as {
@@ -207,10 +210,10 @@ export function BarcodeScannerScreen() {
         }
 
         streamRef.current = stream;
-        if (!videoRef.current) throw new Error('Prévisualisation de la caméra indisponible.');
+        if (!videoRef.current) throw new Error(t('barcode.previewUnavailable'));
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        setCameraMessage('Place le code-barres dans le cadre.');
+        setCameraMessage(t('barcode.place'));
 
         const scan = async () => {
           if (!active || handledRef.current || !videoRef.current) return;
@@ -235,7 +238,7 @@ export function BarcodeScannerScreen() {
 
       // BarcodeDetector is not available in every browser. ZXing provides the web fallback.
       const reader = new BrowserMultiFormatReader();
-      if (!videoRef.current) throw new Error('Prévisualisation de la caméra indisponible.');
+      if (!videoRef.current) throw new Error(t('barcode.previewUnavailable'));
       const controls = await reader.decodeFromConstraints(
         { audio: false, video: { facingMode: { ideal: 'environment' } } },
         videoRef.current,
@@ -248,7 +251,7 @@ export function BarcodeScannerScreen() {
         return;
       }
       zxingControlsRef.current = controls;
-      setCameraMessage('Lecture automatique activée. Place le code-barres dans le cadre.');
+      setCameraMessage(t('barcode.automatic'));
     };
 
     const startScanner = async () => {
@@ -258,7 +261,7 @@ export function BarcodeScannerScreen() {
       } catch (startError) {
         if (!active) return;
         await stopCamera();
-        const message = startError instanceof Error ? startError.message : 'Impossible de démarrer le scanner.';
+        const message = getLocalizedClientError(startError, t, 'barcode.startFailed');
         setCameraMessage(message);
         setError(message);
       }
@@ -270,7 +273,7 @@ export function BarcodeScannerScreen() {
       window.clearTimeout(timeoutId);
       void stopCamera();
     };
-  }, [lookupProduct, stopCamera]);
+  }, [lookupProduct, stopCamera, t]);
 
   return (
     <MobileShell className="barcode-native-camera-shell bg-[#111214] text-white justify-between relative overflow-hidden">
@@ -281,7 +284,7 @@ export function BarcodeScannerScreen() {
             muted
             playsInline
             autoPlay
-            aria-label="Caméra de lecture du code-barres"
+            aria-label={t('barcode.camera')}
             className="absolute inset-0 w-full h-full object-cover opacity-35"
           />
         )}
@@ -294,7 +297,7 @@ export function BarcodeScannerScreen() {
               void stopCamera();
               navigate('/scanner');
             }}
-            aria-label="Fermer"
+            aria-label={t('common.close')}
             className="w-[44px] h-[44px] rounded-full bg-black/50 text-white flex items-center justify-center border border-white/20"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -302,13 +305,13 @@ export function BarcodeScannerScreen() {
 
           <div className="px-4 py-1.5 rounded-full bg-black/55 border border-white/20 flex items-center gap-1.5">
             <BarcodeIcon className="w-4 h-4 text-accent" aria-hidden="true" />
-            <span className="text-label-md text-white">Vise un code-barres</span>
+            <span className="text-label-md text-white">{t('barcode.aim')}</span>
           </div>
 
           <button
             type="button"
             disabled
-            aria-label="Flash non disponible dans cette version"
+            aria-label={t('barcode.flashUnavailable')}
             className="w-[44px] h-[44px] rounded-full bg-black/50 text-white/40 flex items-center justify-center border border-white/20"
           >
             <FlashlightOff className="w-5 h-5" aria-hidden="true" />
@@ -330,12 +333,12 @@ export function BarcodeScannerScreen() {
         <div className="w-10 h-1 rounded-full bg-outline-variant mx-auto" />
 
         <div className="flex flex-col gap-1 text-center py-2">
-          <h1 className="text-headline-sm text-ink">En attente d&apos;un code-barres</h1>
+          <h1 className="text-headline-sm text-ink">{t('barcode.waiting')}</h1>
           <p className="text-body-md text-ink-muted">{cameraMessage}</p>
         </div>
 
         <form onSubmit={handleManualSubmit} className="flex flex-col gap-2">
-          <label className="text-label-md text-ink" htmlFor="barcode-manual-input">Saisir le code-barres</label>
+          <label className="text-label-md text-ink" htmlFor="barcode-manual-input">{t('barcode.enter')}</label>
           <div className="flex items-center gap-2">
             <input
               id="barcode-manual-input"
@@ -343,7 +346,8 @@ export function BarcodeScannerScreen() {
               autoComplete="off"
               value={manualCode}
               onChange={(event) => setManualCode(event.target.value.replace(/\D/g, '').slice(0, 14))}
-              placeholder="Ex. 3017624010701"
+              placeholder="3017624010701"
+              dir="ltr"
               className="min-w-0 flex-1 min-h-[48px] px-4 rounded-lg bg-surface-low border border-outline-variant text-body-md text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary"
             />
             <button
@@ -351,7 +355,7 @@ export function BarcodeScannerScreen() {
               disabled={loading || manualCode.length < 8}
               className="min-h-[48px] px-5 rounded-full bg-primary text-on-primary text-label-lg disabled:opacity-50"
             >
-              {loading ? 'Recherche…' : 'Rechercher'}
+              {loading ? t('barcode.searching') : t('barcode.search')}
             </button>
           </div>
         </form>
@@ -363,7 +367,7 @@ export function BarcodeScannerScreen() {
           onClick={() => navigate('/decrire')}
           className="w-full inline-flex items-center justify-center min-h-[52px] px-6 rounded-full bg-primary text-on-primary hover:opacity-90 text-label-lg"
         >
-          Décrire mon repas
+          {t('barcode.manual')}
         </button>
       </section>
     </MobileShell>

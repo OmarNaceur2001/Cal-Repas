@@ -4,13 +4,16 @@ import { useNavigate, useParams } from 'react-router';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { MobileShell } from '../components/MobileShell';
 import { useAppState } from '../context/useAppState';
-import { formatDecimalFr, formatMealDateLabel, formatNumberFr } from '../lib/date';
-import { computeItemNutrition, computeMealTotals, MEAL_TYPE_LABELS } from '../lib/nutrition';
+import { formatShortDate, toLocalDateKey } from '../lib/date';
+import { computeItemNutrition, computeMealTotals } from '../lib/nutrition';
+import { getLocalizedClientError } from '../lib/functionError';
+import { useI18n } from '../i18n/useI18n';
 
 export function MealDetailScreen() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { state, updateMeal, deleteMeal, toggleMealFavorite } = useAppState();
+  const { t, locale, formatNumber, formatTime } = useI18n();
 
   const meal = state.meals.find((m) => m.id === id);
   const [editing, setEditing] = useState(false);
@@ -25,20 +28,20 @@ export function MealDetailScreen() {
           <button
             type="button"
             onClick={() => navigate('/accueil')}
-            aria-label="Retour"
+            aria-label={t('common.back')}
             className="w-[44px] h-[44px] rounded-full bg-surface text-ink border border-outline-variant flex items-center justify-center"
           >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+            <ArrowLeft className="directional-back w-5 h-5" aria-hidden="true" />
           </button>
-          <h1 className="text-title-lg text-ink">Détail du repas</h1>
+          <h1 className="text-title-lg text-ink">{t('meal.detail')}</h1>
           <div className="w-[44px]" />
         </header>
 
         <section className="rounded-card bg-surface p-6 shadow-card text-center flex flex-col items-center gap-2">
           <Utensils className="w-8 h-8 text-ink-muted" aria-hidden="true" />
-          <h2 className="text-headline-sm text-ink">Repas introuvable</h2>
+          <h2 className="text-headline-sm text-ink">{t('meal.notFound')}</h2>
           <p className="text-body-md text-ink-muted">
-            Ce repas n&apos;existe pas ou a été supprimé.
+            {t('meal.notFoundBody')}
           </p>
         </section>
 
@@ -47,7 +50,7 @@ export function MealDetailScreen() {
           onClick={() => navigate('/accueil')}
           className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg"
         >
-          Retour à l&apos;accueil
+          {t('meal.backHome')}
         </button>
       </MobileShell>
     );
@@ -60,7 +63,7 @@ export function MealDetailScreen() {
     try {
       await updateMeal(updated);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Impossible de modifier ce repas.');
+      setActionError(getLocalizedClientError(error, t, 'meal.updateFailed'));
     }
   };
 
@@ -90,7 +93,7 @@ export function MealDetailScreen() {
       setConfirmDeleteOpen(false);
       navigate('/accueil', { replace: true });
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Impossible de supprimer ce repas.');
+      setActionError(getLocalizedClientError(error, t, 'meal.deleteFailed'));
     } finally {
       setSaving(false);
     }
@@ -111,17 +114,17 @@ export function MealDetailScreen() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            aria-label="Retour"
+            aria-label={t('common.back')}
             className="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20"
           >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+            <ArrowLeft className="directional-back w-5 h-5" aria-hidden="true" />
           </button>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void toggleMealFavorite(meal.id).catch((error) => setActionError(error instanceof Error ? error.message : 'Impossible de modifier le favori.'))}
-              aria-label={meal.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+              onClick={() => void toggleMealFavorite(meal.id).catch((error) => setActionError(getLocalizedClientError(error, t, 'meal.favoriteFailed')))}
+              aria-label={meal.isFavorite ? t('meal.removeFavorite') : t('meal.addFavorite')}
               className="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20"
             >
               <Heart
@@ -132,7 +135,7 @@ export function MealDetailScreen() {
             <button
               type="button"
               onClick={() => setEditing((v) => !v)}
-              aria-label={editing ? 'Terminer la modification' : 'Modifier le repas'}
+              aria-label={editing ? t('meal.finishEdit') : t('meal.edit')}
               className="w-[44px] h-[44px] rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20"
             >
               {editing ? <Check className="w-5 h-5 text-accent" aria-hidden="true" /> : <Edit3 className="w-5 h-5" aria-hidden="true" />}
@@ -145,7 +148,7 @@ export function MealDetailScreen() {
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="text-label-md text-ink-muted">
-              {MEAL_TYPE_LABELS[meal.mealType]} · {formatMealDateLabel(meal.date, meal.time)}
+              {t(`common.${meal.mealType}`)} · <bdi dir="auto">{meal.date === toLocalDateKey() ? t('meal.todayAt', { time: formatTime(meal.time) }) : `${formatShortDate(meal.date, locale)} ${t('meal.at')} ${formatTime(meal.time)}`}</bdi>
             </span>
             <h1 className="text-headline-md text-ink">{meal.name}</h1>
           </div>
@@ -153,9 +156,9 @@ export function MealDetailScreen() {
         </div>
 
         <article className="rounded-card bg-surface p-4 shadow-card flex items-center justify-between">
-          <span className="text-title-lg text-ink">Énergie totale</span>
+          <span className="text-title-lg text-ink">{t('common.energy')}</span>
           <span className="text-headline-lg-mobile text-ink tabular-nums">
-            {formatNumberFr(totals.kcal)} kcal
+            {formatNumber(totals.kcal)} kcal
           </span>
         </article>
 
@@ -163,35 +166,35 @@ export function MealDetailScreen() {
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-macro-carbs" />
-              <span className="text-label-md text-ink-muted">Glucides</span>
+              <span className="text-label-md text-ink-muted">{t('common.carbs')}</span>
             </div>
-            <span className="text-headline-sm text-ink tabular-nums">{formatDecimalFr(totals.carbs)} g</span>
+            <span className="text-headline-sm text-ink tabular-nums">{formatNumber(totals.carbs, { maximumFractionDigits: 1 })} g</span>
           </article>
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-macro-protein" />
-              <span className="text-label-md text-ink-muted">Protéines</span>
+              <span className="text-label-md text-ink-muted">{t('common.protein')}</span>
             </div>
-            <span className="text-headline-sm text-ink tabular-nums">{formatDecimalFr(totals.protein)} g</span>
+            <span className="text-headline-sm text-ink tabular-nums">{formatNumber(totals.protein, { maximumFractionDigits: 1 })} g</span>
           </article>
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-macro-fat" />
-              <span className="text-label-md text-ink-muted">Lipides</span>
+              <span className="text-label-md text-ink-muted">{t('common.fat')}</span>
             </div>
-            <span className="text-headline-sm text-ink tabular-nums">{formatDecimalFr(totals.fat)} g</span>
+            <span className="text-headline-sm text-ink tabular-nums">{formatNumber(totals.fat, { maximumFractionDigits: 1 })} g</span>
           </article>
         </div>
 
         <section className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-title-lg text-ink">Ingrédients</h2>
+            <h2 className="text-title-lg text-ink">{t('common.ingredients')}</h2>
             <button
               type="button"
               onClick={() => setEditing((v) => !v)}
               className="min-h-[36px] px-2 text-ink text-label-md"
             >
-              {editing ? 'Terminer' : 'Modifier'}
+              {editing ? t('common.done') : t('foods.edit')}
             </button>
           </div>
           <ul className="rounded-card bg-surface divide-y divide-outline-variant px-4 shadow-card">
@@ -204,7 +207,7 @@ export function MealDetailScreen() {
                   <div className="min-w-0">
                     <p className="text-title-md text-ink">{item.name}</p>
                     <p className="text-label-sm text-ink-muted tabular-nums">
-                      {unitKcal} kcal × {count} = {itemKcal} kcal · {item.grams} g/unité
+                      {formatNumber(unitKcal)} kcal × {formatNumber(count)} = {formatNumber(itemKcal)} kcal · {formatNumber(item.grams)} {t('common.gramsShort')}/{t('common.portion').toLocaleLowerCase(locale)}
                     </p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -212,13 +215,13 @@ export function MealDetailScreen() {
                       <>
                         <div className="flex items-center gap-0.5 rounded-full bg-surface-low px-1 py-1">
                           <button type="button" onClick={() => handleCountChange(item.id, -1)}
-                            disabled={count <= 1} aria-label={`Diminuer la quantité de ${item.name}`}
+                            disabled={count <= 1} aria-label={t('meal.quantityDecrease', { name: item.name })}
                             className="w-7 h-7 flex items-center justify-center text-ink disabled:opacity-30">
                             <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                           <span className="min-w-4 text-center text-label-md text-ink tabular-nums">{count}</span>
                           <button type="button" onClick={() => handleCountChange(item.id, 1)}
-                            aria-label={`Augmenter la quantité de ${item.name}`}
+                            aria-label={t('meal.quantityIncrease', { name: item.name })}
                             className="w-7 h-7 flex items-center justify-center text-ink">
                             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -226,9 +229,9 @@ export function MealDetailScreen() {
                         <label className="flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-low">
                           <input type="number" min={1} value={item.grams}
                             onChange={(e) => handleGramsChange(item.id, e.target.value)}
-                            aria-label={`Grammes par unité de ${item.name}`}
+                            aria-label={t('meal.gramsPerUnit', { name: item.name })}
                             className="w-10 p-0 border-0 bg-transparent text-right text-label-md text-ink tabular-nums focus:outline-none" />
-                          <span className="text-label-sm text-ink">g</span>
+                          <span className="text-label-sm text-ink">{t('common.gramsShort')}</span>
                         </label>
                       </>
                     )}
@@ -243,14 +246,14 @@ export function MealDetailScreen() {
         <div className="flex flex-col gap-2 pt-2">
           <button
             type="button"
-            onClick={() => void toggleMealFavorite(meal.id).catch((error) => setActionError(error instanceof Error ? error.message : 'Impossible de modifier le favori.'))}
+            onClick={() => void toggleMealFavorite(meal.id).catch((error) => setActionError(getLocalizedClientError(error, t, 'meal.favoriteFailed')))}
             className="w-full min-h-[48px] px-6 rounded-full bg-surface border border-outline-variant text-ink flex items-center justify-center gap-2 text-label-lg"
           >
             <Heart
               className={`w-5 h-5 ${meal.isFavorite ? 'fill-macro-protein text-macro-protein' : ''}`}
               aria-hidden="true"
             />
-            {meal.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+            {meal.isFavorite ? t('meal.removeFavorite') : t('meal.addFavorite')}
           </button>
 
           <button
@@ -259,7 +262,7 @@ export function MealDetailScreen() {
             className="w-full min-h-[48px] px-6 rounded-full bg-surface border border-error text-error flex items-center justify-center gap-2 text-label-lg"
           >
             <Trash2 className="w-5 h-5" aria-hidden="true" />
-            Supprimer ce repas
+            {t('meal.delete')}
           </button>
         </div>
       </div>
@@ -267,9 +270,9 @@ export function MealDetailScreen() {
       <ConfirmModal
         open={confirmDeleteOpen}
         danger
-        title="Supprimer ce repas ?"
-        description="Ce repas et ses informations nutritionnelles seront définitivement supprimés de ton journal."
-        confirmLabel="Supprimer définitivement"
+        title={t('meal.deleteTitle')}
+        description={t('meal.deleteDescription')}
+        confirmLabel={t('meal.deleteForever')}
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirmDeleteOpen(false)}
       />
