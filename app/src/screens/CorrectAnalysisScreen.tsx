@@ -2,27 +2,82 @@ import { RefreshCw, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
+import { getSupabaseClient } from '../lib/supabase';
+import { getFunctionErrorMessage } from '../lib/functionError';
+import type { MealType } from '../types/calrepas';
 
 const QUICK_CHIPS = ['+ Sauce ajoutée', 'Portion plus grande', 'Changer un ingrédient'] as const;
 
 export function CorrectAnalysisScreen() {
   const navigate = useNavigate();
-  const { pendingScanPhoto } = useAppState();
+  const { pendingScanPhoto, draftScanMeal, setDraftScanMeal } = useAppState();
   const [correction, setCorrection] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const appendChip = (chip: string) => {
     setCorrection((prev) => (prev.trim() ? `${prev.trim()}, ${chip.toLowerCase()}` : chip));
   };
 
-  const handleRerun = () => {
+  const handleRerun = async () => {
     if (!correction.trim()) {
       setError('Précise ce qui doit être corrigé avant de relancer.');
       return;
     }
+    setLoading(true);
     setError(null);
-    navigate('/analyse');
+    try {
+      const description = draftScanMeal
+        ? `Repas : ${draftScanMeal.name}. Ingrédients identifiés : ${draftScanMeal.items.map((item) => `${item.name}, environ ${item.grams} g`).join('; ')}.`
+        : '';
+      const { data, error: invokeError } = await getSupabaseClient().functions.invoke('analyze-meal', {
+        body: {
+          ...(pendingScanPhoto ? { imageDataUrl: pendingScanPhoto } : { text: description }),
+          correction: correction.trim(),
+          purpose: 'correction',
+        },
+      });
+      if (invokeError) throw invokeError;
+      if (!data || typeof data !== 'object') throw new Error('Réponse IA invalide.');
+      const result = data as {
+        is_food?: boolean;
+        meal_name?: string;
+        meal_type?: string;
+        items?: Array<{ name: string; grams: number; count?: number; per_100g: { kcal: number; protein: number; carbs: number; fat: number } }>;
+        error?: string;
+      };
+      if (result.error) throw new Error(result.error);
+      if (!result.is_food) throw new Error('Le contenu corrigé n’a pas été reconnu comme un repas.');
+      if (!result.meal_name || !Array.isArray(result.items) || result.items.length === 0) {
+        throw new Error('La nouvelle analyse ne contient pas assez de détails nutritionnels.');
+      }
+      setDraftScanMeal({
+        name: result.meal_name,
+        mealType: (result.meal_type || draftScanMeal?.mealType || 'lunch') as MealType,
+        portions: draftScanMeal?.portions ?? 1,
+        photoUrl: pendingScanPhoto ?? draftScanMeal?.photoUrl,
+        source: draftScanMeal?.source ?? 'describe',
+        isFavorite: draftScanMeal?.isFavorite,
+        items: result.items.map((item) => ({
+          id: crypto.randomUUID(),
+          name: item.name,
+          grams: item.grams,
+          count: Math.max(1, Math.floor(item.count ?? 1)),
+          per100g: {
+            kcal: item.per_100g.kcal,
+            protein: item.per_100g.protein,
+            carbs: item.per_100g.carbs,
+            fat: item.per_100g.fat,
+          },
+        })),
+      });
+      navigate('/resultat');
+    } catch (err) {
+      setError(await getFunctionErrorMessage(err, 'La correction IA a échoué. Réessaie.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -92,11 +147,12 @@ export function CorrectAnalysisScreen() {
 
         <button
           type="button"
+          disabled={loading}
           onClick={handleRerun}
           className="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-6 rounded-full bg-primary text-on-primary hover:opacity-90 text-label-lg"
         >
           <RefreshCw className="w-5 h-5" aria-hidden="true" />
-          Relancer l&apos;analyse
+          {loading ? 'Nouvelle analyse…' : 'Relancer l’analyse'}
         </button>
       </section>
     </MobileShell>

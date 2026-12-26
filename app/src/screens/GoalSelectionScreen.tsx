@@ -2,7 +2,7 @@ import { ArrowLeft, CheckCircle2, Dumbbell, Scale, TrendingDown } from 'lucide-r
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import type { GoalType } from '../types/calrepas';
 
 const GOALS: {

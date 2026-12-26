@@ -32,12 +32,24 @@ export function minKcalForSex(sex: Sex): number {
 }
 
 export function calculateBmi(weightKg: number, heightCm: number): number {
+  assertRange('Weight', weightKg, 30, 300);
+  assertRange('Height', heightCm, 100, 250);
   const heightM = heightCm / 100;
-  if (heightM <= 0) return 0;
   return weightKg / (heightM * heightM);
 }
 
+function assertRange(label: string, value: number, min: number, max: number): void {
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new RangeError(`${label} must be between ${min} and ${max}.`);
+  }
+}
+
 export function calculateBmr(sex: Sex, weightKg: number, heightCm: number, age: number): number {
+  if (sex !== 'female' && sex !== 'male') throw new RangeError('Sex is invalid.');
+  assertRange('Weight', weightKg, 30, 300);
+  assertRange('Height', heightCm, 100, 250);
+  if (!Number.isInteger(age)) throw new RangeError('Age must be an integer.');
+  assertRange('Age', age, 18, 120);
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
   return sex === 'male' ? base + 5 : base - 161;
 }
@@ -65,58 +77,52 @@ export function calculateDailyPlan(params: {
   activityLevel: ActivityLevel;
   goal: GoalType;
 }): DailyPlanResult {
+  if (!Object.hasOwn(ACTIVITY_MULTIPLIERS, params.activityLevel)) {
+    throw new RangeError('Activity level is invalid.');
+  }
+  if (!Object.hasOwn(GOAL_LABELS, params.goal)) throw new RangeError('Goal is invalid.');
+  assertRange('Target weight', params.targetWeightKg, 30, 300);
   const bmr = calculateBmr(params.sex, params.currentWeightKg, params.heightCm, params.age);
   const tdee = bmr * ACTIVITY_MULTIPLIERS[params.activityLevel];
-
-  // Max safe daily change corresponds to 0.75 kg/week (~825 kcal/day at 7700 kcal/kg)
-  const maxSafeDelta = Math.round((0.75 * 7700) / 7); // 825 kcal
+  const maxSafeDelta = Math.round((0.75 * 7700) / 7);
   let rawKcal = tdee;
-  if (params.goal === 'lose') {
-    rawKcal = tdee - Math.min(500, maxSafeDelta);
-  } else if (params.goal === 'gain') {
-    rawKcal = tdee + Math.min(300, maxSafeDelta);
-  }
-
+  if (params.goal === 'lose') rawKcal = tdee - Math.min(500, maxSafeDelta);
+  else if (params.goal === 'gain') rawKcal = tdee + Math.min(300, maxSafeDelta);
   const floor = minKcalForSex(params.sex);
   const clampedBySafetyFloor = rawKcal < floor;
   const dailyKcal = Math.round(Math.max(floor, rawKcal));
-
-  // Macro split: ~40/30/30, with higher protein when losing weight
   const macroRatio =
     params.goal === 'lose'
       ? { carbs: 0.35, protein: 0.35, fat: 0.30 }
       : params.goal === 'gain'
         ? { carbs: 0.45, protein: 0.30, fat: 0.25 }
         : { carbs: 0.40, protein: 0.30, fat: 0.30 };
-
   const carbsG = Math.round((dailyKcal * macroRatio.carbs) / 4);
   const proteinG = Math.round((dailyKcal * macroRatio.protein) / 4);
   const fatG = Math.round((dailyKcal * macroRatio.fat) / 9);
-
   const deltaKcalPerDay = Math.abs(dailyKcal - tdee);
   const diffKg = Math.abs(params.currentWeightKg - params.targetWeightKg);
+  const goalDirectionMatchesTarget =
+    params.goal === 'maintain' ||
+    (params.goal === 'lose' && params.targetWeightKg < params.currentWeightKg) ||
+    (params.goal === 'gain' && params.targetWeightKg > params.currentWeightKg);
   const estimatedWeeks =
-    params.goal === 'maintain' || diffKg < 0.2 || deltaKcalPerDay < 50
+    !goalDirectionMatchesTarget || diffKg < 0.2 || deltaKcalPerDay < 50
       ? null
       : Math.max(1, Math.ceil((diffKg * 7700) / (deltaKcalPerDay * 7)));
-
   return {
-    bmr: Math.round(bmr),
-    tdee: Math.round(tdee),
-    dailyKcal,
-    carbsG,
-    proteinG,
-    fatG,
+    bmr: Math.round(bmr), tdee: Math.round(tdee), dailyKcal, carbsG, proteinG, fatG,
     carbsPct: Math.round(macroRatio.carbs * 100),
     proteinPct: Math.round(macroRatio.protein * 100),
     fatPct: Math.round(macroRatio.fat * 100),
-    estimatedWeeks,
-    clampedBySafetyFloor,
+    estimatedWeeks, clampedBySafetyFloor,
   };
 }
 
-export function computeItemNutrition(item: MealItem, portionMultiplier = 1) {
-  const factor = (item.grams / 100) * portionMultiplier;
+/** Nutrition for one ingredient line: grams describe one unit; count multiplies that unit. */
+export function computeItemNutrition(item: MealItem, _legacyPortionMultiplier?: number) {
+  const count = Math.max(1, Math.floor(item.count ?? 1));
+  const factor = (item.grams / 100) * count;
   return {
     kcal: Math.round(item.per100g.kcal * factor),
     carbs: Math.round(item.per100g.carbs * factor * 10) / 10,
@@ -125,10 +131,11 @@ export function computeItemNutrition(item: MealItem, portionMultiplier = 1) {
   };
 }
 
-export function computeMealTotals(items: MealItem[], portionMultiplier = 1) {
+/** The optional second argument is ignored for backward compatibility: there is no meal-wide multiplier. */
+export function computeMealTotals(items: MealItem[], _legacyPortionMultiplier?: number) {
   return items.reduce(
     (acc, item) => {
-      const n = computeItemNutrition(item, portionMultiplier);
+      const n = computeItemNutrition(item);
       return {
         kcal: acc.kcal + n.kcal,
         carbs: Math.round((acc.carbs + n.carbs) * 10) / 10,
@@ -138,4 +145,15 @@ export function computeMealTotals(items: MealItem[], portionMultiplier = 1) {
     },
     { kcal: 0, carbs: 0, protein: 0, fat: 0 },
   );
+}
+
+/** Expand one saved food serving into the ingredient quantities logged for N servings. */
+export function scaleMealItemsForPortions(items: MealItem[], portions: number): MealItem[] {
+  if (!Number.isFinite(portions) || portions <= 0 || portions > 20) {
+    throw new RangeError('Portions must be greater than zero and no more than 20.');
+  }
+  return items.map((item) => ({
+    ...item,
+    grams: Math.round(item.grams * portions * 100) / 100,
+  }));
 }

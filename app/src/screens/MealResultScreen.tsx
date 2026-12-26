@@ -12,7 +12,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { formatDecimalFr, formatNumberFr } from '../lib/date';
 import { computeItemNutrition, computeMealTotals, MEAL_TYPE_LABELS } from '../lib/nutrition';
 import type { MealItem, MealType } from '../types/calrepas';
@@ -32,6 +32,7 @@ export function MealResultScreen() {
   const [ingProt100, setIngProt100] = useState('');
   const [ingFat100, setIngFat100] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const meal = draftScanMeal ?? {
     name: 'Nouveau repas',
@@ -46,15 +47,18 @@ export function MealResultScreen() {
     setDraftScanMeal({ ...meal, ...patch });
   };
 
-  const totals = computeMealTotals(meal.items, meal.portions);
+  const totals = computeMealTotals(meal.items);
 
-  const handlePortionChange = (delta: number) => {
-    const next = Math.max(0.5, Math.min(10, Math.round((meal.portions + delta) * 2) / 2));
-    updateDraft({ portions: next });
+  const handleItemCountChange = (id: string, delta: number) => {
+    updateDraft({
+      items: meal.items.map((item) =>
+        item.id === id ? { ...item, count: Math.max(1, Math.floor(item.count ?? 1) + delta) } : item,
+      ),
+    });
   };
 
   const handleItemGramsChange = (id: string, value: string) => {
-    const grams = Math.max(0, Number(value) || 0);
+    const grams = Math.max(1, Number(value) || 1);
     updateDraft({
       items: meal.items.map((item) => (item.id === id ? { ...item, grams } : item)),
     });
@@ -66,18 +70,32 @@ export function MealResultScreen() {
 
   const handleAddIngredient = (e: FormEvent) => {
     e.preventDefault();
-    if (!ingName.trim()) return;
+    const grams = Number(ingGrams);
+    const kcal = Number(ingKcal100);
+    const carbs = Number(ingCarbs100);
+    const protein = Number(ingProt100);
+    const fat = Number(ingFat100);
+    if (
+      !ingName.trim() || !ingGrams.trim() || !ingKcal100.trim() || !ingCarbs100.trim() || !ingProt100.trim() || !ingFat100.trim() ||
+      ![grams, kcal, carbs, protein, fat].every(Number.isFinite) ||
+      grams <= 0 || grams > 100000 || kcal < 0 || carbs < 0 || protein < 0 || fat < 0
+    ) {
+      setSaveError('Renseigne un nom, des grammes valides et toutes les valeurs nutritionnelles.');
+      return;
+    }
     const newItem: MealItem = {
       id: crypto.randomUUID(),
       name: ingName.trim(),
-      grams: Math.max(1, Number(ingGrams) || 100),
+      grams,
+      count: 1,
       per100g: {
-        kcal: Math.max(0, Number(ingKcal100) || 0),
-        carbs: Math.max(0, Number(ingCarbs100) || 0),
-        protein: Math.max(0, Number(ingProt100) || 0),
-        fat: Math.max(0, Number(ingFat100) || 0),
+        kcal,
+        carbs,
+        protein,
+        fat,
       },
     };
+    setSaveError(null);
     updateDraft({ items: [...meal.items, newItem] });
     setIngName('');
     setIngGrams('100');
@@ -88,12 +106,19 @@ export function MealResultScreen() {
     setAddIngredientOpen(false);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (saving || meal.items.length === 0) return;
     setSaving(true);
-    saveDraftMealToJournal(meal);
-    setDraftScanMeal(null);
-    navigate('/accueil', { replace: true });
+    setSaveError(null);
+    try {
+      await saveDraftMealToJournal(meal);
+      setDraftScanMeal(null);
+      navigate('/accueil', { replace: true });
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Impossible d’enregistrer ce repas.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -204,25 +229,7 @@ export function MealResultScreen() {
             />
           </div>
 
-          <div className="flex items-center gap-1 rounded-full bg-surface border border-outline-variant p-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => handlePortionChange(-0.5)}
-              aria-label="Diminuer la portion"
-              className="w-[36px] h-[36px] rounded-full flex items-center justify-center text-ink hover:bg-surface-low"
-            >
-              <Minus className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <span className="text-label-lg text-ink px-1 tabular-nums">{meal.portions}</span>
-            <button
-              type="button"
-              onClick={() => handlePortionChange(0.5)}
-              aria-label="Augmenter la portion"
-              className="w-[36px] h-[36px] rounded-full flex items-center justify-center text-ink hover:bg-surface-low"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+
         </div>
 
         {/* Calories Card */}
@@ -366,23 +373,40 @@ export function MealResultScreen() {
           ) : (
             <ul className="rounded-card bg-surface divide-y divide-outline-variant px-4 shadow-card">
               {meal.items.map((item) => {
-                const itemKcal = computeItemNutrition(item, meal.portions).kcal;
+                const count = Math.max(1, item.count ?? 1);
+                const unitKcal = computeItemNutrition({ ...item, count: 1 }).kcal;
+                const itemKcal = computeItemNutrition(item).kcal;
                 return (
-                  <li key={item.id} className="min-h-[56px] py-2 flex items-center justify-between gap-2">
+                  <li key={item.id} className="min-h-[68px] py-2 flex items-center gap-2">
                     <div className="flex flex-col min-w-0 flex-1">
                       <span className="text-title-md text-ink truncate">{item.name}</span>
-                      <span className="text-label-md text-ink-muted tabular-nums">{itemKcal} kcal</span>
+                      <span className="text-label-sm text-ink-muted tabular-nums">
+                        {unitKcal} kcal × {count} = {itemKcal} kcal
+                      </span>
                     </div>
-                    <label className="flex items-center gap-1 px-2.5 py-1 rounded-sm bg-surface-low">
+                    <div className="flex items-center gap-1 rounded-full bg-surface-low px-1 py-1 shrink-0">
+                      <button type="button" onClick={() => handleItemCountChange(item.id, -1)}
+                        disabled={count <= 1} aria-label={`Diminuer la quantité de ${item.name}`}
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-ink disabled:opacity-30">
+                        <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <span className="min-w-4 text-center text-label-md text-ink tabular-nums">{count}</span>
+                      <button type="button" onClick={() => handleItemCountChange(item.id, 1)}
+                        aria-label={`Augmenter la quantité de ${item.name}`}
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-ink">
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <label className="flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-low shrink-0">
                       <input
                         type="number"
-                        min={0}
+                        min={1}
                         value={item.grams}
                         onChange={(e) => handleItemGramsChange(item.id, e.target.value)}
-                        aria-label={`Grammes de ${item.name}`}
-                        className="w-12 p-0 border-0 bg-transparent text-right text-label-lg text-ink tabular-nums focus:outline-none"
+                        aria-label={`Grammes par unité de ${item.name}`}
+                        className="w-11 p-0 border-0 bg-transparent text-right text-label-md text-ink tabular-nums focus:outline-none"
                       />
-                      <span className="text-label-md text-ink">g</span>
+                      <span className="text-label-sm text-ink">g</span>
                     </label>
                     <button
                       type="button"
@@ -402,6 +426,8 @@ export function MealResultScreen() {
         <p className="text-label-sm text-ink-muted text-center">
           Valeurs nutritionnelles estimées à titre indicatif, ne remplace pas un avis médical.
         </p>
+
+        {saveError && <p role="alert" className="text-label-md text-error">{saveError}</p>}
 
         {/* Action buttons */}
         <div className="grid grid-cols-2 gap-2 pt-1">

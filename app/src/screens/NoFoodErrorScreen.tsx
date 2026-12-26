@@ -1,7 +1,7 @@
 import { Camera, UtensilsCrossed, X } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 
 export function NoFoodErrorScreen() {
   const navigate = useNavigate();
