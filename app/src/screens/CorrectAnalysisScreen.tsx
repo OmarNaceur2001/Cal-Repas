@@ -2,7 +2,7 @@ import { RefreshCw, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { getSupabaseClient } from '../lib/supabase';
 import { getFunctionErrorMessage } from '../lib/functionError';
 import type { MealType } from '../types/calrepas';

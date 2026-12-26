@@ -32,12 +32,24 @@ export function minKcalForSex(sex: Sex): number {
 }
 
 export function calculateBmi(weightKg: number, heightCm: number): number {
+  assertRange('Weight', weightKg, 30, 300);
+  assertRange('Height', heightCm, 100, 250);
   const heightM = heightCm / 100;
-  if (heightM <= 0) return 0;
   return weightKg / (heightM * heightM);
 }
 
+function assertRange(label: string, value: number, min: number, max: number): void {
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new RangeError(`${label} must be between ${min} and ${max}.`);
+  }
+}
+
 export function calculateBmr(sex: Sex, weightKg: number, heightCm: number, age: number): number {
+  if (sex !== 'female' && sex !== 'male') throw new RangeError('Sex is invalid.');
+  assertRange('Weight', weightKg, 30, 300);
+  assertRange('Height', heightCm, 100, 250);
+  if (!Number.isInteger(age)) throw new RangeError('Age must be an integer.');
+  assertRange('Age', age, 18, 120);
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
   return sex === 'male' ? base + 5 : base - 161;
 }
@@ -65,6 +77,11 @@ export function calculateDailyPlan(params: {
   activityLevel: ActivityLevel;
   goal: GoalType;
 }): DailyPlanResult {
+  if (!Object.hasOwn(ACTIVITY_MULTIPLIERS, params.activityLevel)) {
+    throw new RangeError('Activity level is invalid.');
+  }
+  if (!Object.hasOwn(GOAL_LABELS, params.goal)) throw new RangeError('Goal is invalid.');
+  assertRange('Target weight', params.targetWeightKg, 30, 300);
   const bmr = calculateBmr(params.sex, params.currentWeightKg, params.heightCm, params.age);
   const tdee = bmr * ACTIVITY_MULTIPLIERS[params.activityLevel];
   const maxSafeDelta = Math.round((0.75 * 7700) / 7);
@@ -85,8 +102,12 @@ export function calculateDailyPlan(params: {
   const fatG = Math.round((dailyKcal * macroRatio.fat) / 9);
   const deltaKcalPerDay = Math.abs(dailyKcal - tdee);
   const diffKg = Math.abs(params.currentWeightKg - params.targetWeightKg);
+  const goalDirectionMatchesTarget =
+    params.goal === 'maintain' ||
+    (params.goal === 'lose' && params.targetWeightKg < params.currentWeightKg) ||
+    (params.goal === 'gain' && params.targetWeightKg > params.currentWeightKg);
   const estimatedWeeks =
-    params.goal === 'maintain' || diffKg < 0.2 || deltaKcalPerDay < 50
+    !goalDirectionMatchesTarget || diffKg < 0.2 || deltaKcalPerDay < 50
       ? null
       : Math.max(1, Math.ceil((diffKg * 7700) / (deltaKcalPerDay * 7)));
   return {
@@ -124,4 +145,15 @@ export function computeMealTotals(items: MealItem[], _legacyPortionMultiplier?: 
     },
     { kcal: 0, carbs: 0, protein: 0, fat: 0 },
   );
+}
+
+/** Expand one saved food serving into the ingredient quantities logged for N servings. */
+export function scaleMealItemsForPortions(items: MealItem[], portions: number): MealItem[] {
+  if (!Number.isFinite(portions) || portions <= 0 || portions > 20) {
+    throw new RangeError('Portions must be greater than zero and no more than 20.');
+  }
+  return items.map((item) => ({
+    ...item,
+    grams: Math.round(item.grams * portions * 100) / 100,
+  }));
 }

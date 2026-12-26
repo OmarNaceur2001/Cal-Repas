@@ -46,8 +46,41 @@ function json(body: unknown, status = 200) {
 }
 
 function fail(error: string, code: string, status: number) {
-  console.error(`[analyze-meal:${code}]`, { status, error });
+  // Request text, generated meal data, and provider errors must not enter logs.
+  console.error(`[analyze-meal:${code}]`, { status });
   return json({ error, code }, status);
+}
+
+class RequestBodyTooLarge extends Error {}
+
+async function readBoundedBody(request: Request, maxBytes: number): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new RequestBodyTooLarge();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder('utf-8', { fatal: true }).decode(body);
 }
 
 function parseImageDataUrl(value: string) {
@@ -106,17 +139,23 @@ Deno.serve(async (request) => {
   });
   const { data: userData, error: userError } = await userClient.auth.getUser();
   if (userError || !userData.user) {
-    console.error('analyze-meal authentication failed:', userError?.message ?? 'No user returned');
+    console.error('[analyze-meal:INVALID_SESSION]');
     return fail('Invalid or expired session.', 'INVALID_SESSION', 401);
   }
 
   let parsedRequest: z.infer<typeof requestSchema>;
   try {
-    const textBody = await request.text();
-    if (textBody.length > 6_500_000) return fail('Request too large.', 'REQUEST_TOO_LARGE', 413);
-    parsedRequest = requestSchema.parse(JSON.parse(textBody));
+    const contentLength = Number(request.headers.get('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > 6_500_000) {
+      return fail('Request too large.', 'REQUEST_TOO_LARGE', 413);
+    }
+    const textBody = await readBoundedBody(request, 6_500_000);
+    const validation = requestSchema.safeParse(JSON.parse(textBody));
+    if (!validation.success) return fail('Invalid request.', 'INVALID_REQUEST', 400);
+    parsedRequest = validation.data;
   } catch (error) {
-    return fail(error instanceof Error ? error.message : 'Invalid request.', 'INVALID_REQUEST', 400);
+    if (error instanceof RequestBodyTooLarge) return fail('Request too large.', 'REQUEST_TOO_LARGE', 413);
+    return fail('Invalid request.', 'INVALID_REQUEST', 400);
   }
 
   let image: { mimeType: string; data: string } | null = null;
@@ -141,7 +180,7 @@ Deno.serve(async (request) => {
     .maybeSingle();
 
   if (subscriptionError) {
-    console.error('Subscription lookup failed:', subscriptionError.message);
+    console.error('[analyze-meal:SUBSCRIPTION_CHECK_FAILED]');
     return fail('Unable to verify subscription status.', 'SUBSCRIPTION_CHECK_FAILED', 500);
   }
   const premium = Boolean(
@@ -149,8 +188,6 @@ Deno.serve(async (request) => {
     (!subscription.current_period_end || new Date(subscription.current_period_end).getTime() > Date.now()),
   );
 
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
   const configuredLimit = Number(
     Deno.env.get(premium ? 'PREMIUM_DAILY_AI_LIMIT' : 'FREE_DAILY_AI_LIMIT') ||
     (premium ? '100' : '10'),
@@ -159,17 +196,17 @@ Deno.serve(async (request) => {
     ? Math.floor(configuredLimit)
     : premium ? 100 : 10;
 
-  const { count, error: usageReadError } = await admin
-    .from('ai_usage')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userData.user.id)
-    .eq('success', true)
-    .gte('created_at', startOfDay.toISOString());
-  if (usageReadError) {
-    console.error('AI usage lookup failed:', usageReadError.message);
+  const { data: usageId, error: reservationError } = await admin.rpc('reserve_ai_usage', {
+    p_user_id: userData.user.id,
+    p_purpose: parsedRequest.purpose,
+    p_model: model,
+    p_daily_limit: dailyLimit,
+  });
+  if (reservationError) {
+    console.error('[analyze-meal:AI_USAGE_CHECK_FAILED]');
     return fail('Unable to verify AI usage.', 'AI_USAGE_CHECK_FAILED', 500);
   }
-  if ((count ?? 0) >= dailyLimit) {
+  if (typeof usageId !== 'string' || !usageId) {
     return fail(`Daily AI analysis limit (${dailyLimit}) reached.`, 'AI_QUOTA_EXHAUSTED', 429);
   }
 
@@ -192,6 +229,7 @@ Deno.serve(async (request) => {
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25_000);
+  let usageCommitted = false;
 
   try {
     const geminiResponse = await fetch(
@@ -245,8 +283,7 @@ Deno.serve(async (request) => {
     );
 
     if (!geminiResponse.ok) {
-      const failure = await geminiResponse.text();
-      console.error('Gemini API error:', geminiResponse.status, failure.slice(0, 1200));
+      console.error('[analyze-meal:GEMINI_API_ERROR]', { status: geminiResponse.status });
       return fail('Gemini could not analyse this meal. Try again with a clearer photo or description.', 'GEMINI_API_ERROR', 502);
     }
 
@@ -257,7 +294,7 @@ Deno.serve(async (request) => {
       .trim();
 
     if (!responseText) {
-      console.error('Gemini returned no candidate text:', JSON.stringify(geminiBody).slice(0, 1600));
+      console.error('[analyze-meal:GEMINI_EMPTY_RESPONSE]');
       return fail('Gemini returned an empty result. Check the photo or description and retry.', 'GEMINI_EMPTY_RESPONSE', 502);
     }
 
@@ -270,29 +307,43 @@ Deno.serve(async (request) => {
 
     const result = responseSchema.safeParse(decoded);
     if (!result.success) {
-      console.error('Gemini response validation failed:', result.error.flatten());
+      console.error('[analyze-meal:GEMINI_INVALID_RESULT]');
       return fail('Gemini returned an invalid nutrition result. Please retry.', 'GEMINI_INVALID_RESULT', 502);
     }
 
-    const { error: usageError } = await admin.from('ai_usage').insert({
-      user_id: userData.user.id,
-      purpose: parsedRequest.purpose,
-      model,
-      success: true,
-    });
-    if (usageError) {
-      console.error('AI usage could not be recorded:', usageError.message);
+    const { data: committedUsage, error: usageError } = await admin.from('ai_usage')
+      .update({ success: true })
+      .eq('id', usageId)
+      .eq('user_id', userData.user.id)
+      .eq('success', false)
+      .select('id')
+      .maybeSingle();
+    if (usageError || !committedUsage) {
+      console.error('[analyze-meal:AI_USAGE_WRITE_FAILED]');
       return fail('The analysis could not be saved. Please retry.', 'AI_USAGE_WRITE_FAILED', 503);
     }
 
+    usageCommitted = true;
     return json(result.data);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       return fail('The analysis timed out. Please retry.', 'GEMINI_TIMEOUT', 504);
     }
-    console.error('analyze-meal failed:', error);
+    console.error('[analyze-meal:ANALYSIS_UNAVAILABLE]');
     return fail('The analysis service is temporarily unavailable.', 'ANALYSIS_UNAVAILABLE', 502);
   } finally {
+    if (!usageCommitted) {
+      try {
+        const { error: releaseError } = await admin.from('ai_usage')
+          .delete()
+          .eq('id', usageId)
+          .eq('user_id', userData.user.id)
+          .eq('success', false);
+        if (releaseError) console.error('[analyze-meal:AI_USAGE_RELEASE_FAILED]');
+      } catch {
+        console.error('[analyze-meal:AI_USAGE_RELEASE_FAILED]');
+      }
+    }
     clearTimeout(timeout);
   }
 });

@@ -12,7 +12,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { formatDecimalFr, formatNumberFr } from '../lib/date';
 import { computeItemNutrition, computeMealTotals, MEAL_TYPE_LABELS } from '../lib/nutrition';
 import type { MealItem, MealType } from '../types/calrepas';
@@ -70,19 +70,32 @@ export function MealResultScreen() {
 
   const handleAddIngredient = (e: FormEvent) => {
     e.preventDefault();
-    if (!ingName.trim()) return;
+    const grams = Number(ingGrams);
+    const kcal = Number(ingKcal100);
+    const carbs = Number(ingCarbs100);
+    const protein = Number(ingProt100);
+    const fat = Number(ingFat100);
+    if (
+      !ingName.trim() || !ingGrams.trim() || !ingKcal100.trim() || !ingCarbs100.trim() || !ingProt100.trim() || !ingFat100.trim() ||
+      ![grams, kcal, carbs, protein, fat].every(Number.isFinite) ||
+      grams <= 0 || grams > 100000 || kcal < 0 || carbs < 0 || protein < 0 || fat < 0
+    ) {
+      setSaveError('Renseigne un nom, des grammes valides et toutes les valeurs nutritionnelles.');
+      return;
+    }
     const newItem: MealItem = {
       id: crypto.randomUUID(),
       name: ingName.trim(),
-      grams: Math.max(1, Number(ingGrams) || 100),
+      grams,
       count: 1,
       per100g: {
-        kcal: Math.max(0, Number(ingKcal100) || 0),
-        carbs: Math.max(0, Number(ingCarbs100) || 0),
-        protein: Math.max(0, Number(ingProt100) || 0),
-        fat: Math.max(0, Number(ingFat100) || 0),
+        kcal,
+        carbs,
+        protein,
+        fat,
       },
     };
+    setSaveError(null);
     updateDraft({ items: [...meal.items, newItem] });
     setIngName('');
     setIngGrams('100');

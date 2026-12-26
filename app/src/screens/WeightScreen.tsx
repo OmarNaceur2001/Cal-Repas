@@ -3,7 +3,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { HeaderBar } from '../components/HeaderBar';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { formatDecimalFr, formatShortFrenchDate, toLocalDateKey } from '../lib/date';
 
 export function WeightScreen() {

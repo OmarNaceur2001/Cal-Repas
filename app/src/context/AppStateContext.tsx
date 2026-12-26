@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { type SupabaseClient, type User } from '@supabase/supabase-js';
-import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { isSupabaseConfigured } from '../lib/supabaseConfig';
 import { toLocalDateKey } from '../lib/date';
-import { calculateDailyPlan } from '../lib/nutrition';
+import { calculateDailyPlan, scaleMealItemsForPortions } from '../lib/nutrition';
+import { AppStateContext, type AppStateContextValue, type DraftScanMeal, type PersistedState } from './stateContext';
 import type {
   FoodItem,
   Meal,
@@ -12,27 +13,6 @@ import type {
   UserProfile,
   WeightEntry,
 } from '../types/calrepas';
-
-export interface DraftScanMeal {
-  name: string;
-  mealType: MealType;
-  portions: number;
-  photoUrl?: string;
-  items: MealItem[];
-  source: 'photo' | 'barcode' | 'describe' | 'food';
-  isFavorite?: boolean;
-}
-
-interface PersistedState {
-  isAuthenticated: boolean;
-  onboardingDraft: OnboardingDraft;
-  profile: UserProfile | null;
-  meals: Meal[];
-  foods: FoodItem[];
-  waterLogs: Record<string, number>;
-  weightLogs: WeightEntry[];
-  aiConsentAccepted: boolean;
-}
 
 const STORAGE_KEY = 'calrepas_phase1_state_v1';
 const ACTIVE_USER_KEY = 'calrepas_active_user_id';
@@ -59,6 +39,11 @@ const EMPTY_STATE: PersistedState = {
   aiConsentAccepted: false,
 };
 
+async function getConfiguredSupabaseClient(): Promise<SupabaseClient> {
+  const { getSupabaseClient } = await import('../lib/supabase');
+  return getSupabaseClient();
+}
+
 function loadInitialState(): PersistedState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -66,46 +51,17 @@ function loadInitialState(): PersistedState {
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     return {
       ...EMPTY_STATE,
-      ...parsed,
-      // A cached boolean is not proof of authentication. Supabase must restore the session.
-      isAuthenticated: false,
-      profile: null,
+      // Persist only the pre-account onboarding draft and consent. Account records are
+      // loaded from Supabase after session restoration and are never cached in localStorage.
       onboardingDraft: {
         ...DEFAULT_ONBOARDING,
         ...(parsed.onboardingDraft ?? {}),
       },
+      aiConsentAccepted: parsed.aiConsentAccepted === true,
     };
   } catch {
     return EMPTY_STATE;
   }
-}
-
-interface AppStateContextValue {
-  state: PersistedState;
-  draftScanMeal: DraftScanMeal | null;
-  pendingScanPhoto: string | null;
-  setPendingScanPhoto: (url: string | null) => void;
-  setDraftScanMeal: (meal: DraftScanMeal | null) => void;
-  updateOnboarding: (patch: Partial<OnboardingDraft>) => void;
-  authReady: boolean;
-  authError: string | null;
-  authenticateWithPassword: (params: { email: string; password: string; isSignUp: boolean }) => Promise<{ needsEmailConfirmation: boolean }>;
-  signInWithGoogle: () => Promise<void>;
-  saveOnboardingProfile: () => Promise<void>;
-  signOut: () => Promise<void>;
-  deleteAccount: () => Promise<void>;
-  updateProfileGoals: (patch: Partial<Pick<UserProfile, 'dailyKcal' | 'carbsG' | 'proteinG' | 'fatG' | 'targetWeightKg'>>) => Promise<void>;
-  acceptAiConsent: () => void;
-  saveDraftMealToJournal: (meal: DraftScanMeal, dateKey?: string) => Promise<Meal>;
-  updateMeal: (meal: Meal) => Promise<void>;
-  deleteMeal: (mealId: string) => Promise<void>;
-  toggleMealFavorite: (mealId: string) => Promise<void>;
-  saveFood: (food: Omit<FoodItem, 'id'> & { id?: string }) => Promise<FoodItem>;
-  deleteFood: (foodId: string) => Promise<void>;
-  toggleFoodFavorite: (foodId: string) => Promise<void>;
-  logFoodToJournal: (food: FoodItem, portions: number, mealType: MealType, dateKey?: string) => Promise<Meal>;
-  saveWaterForDate: (dateKey: string, ml: number) => Promise<void>;
-  addWeightEntry: (weightKg: number, dateKey?: string) => Promise<void>;
 }
 
 function isCompleteOnboarding(value: unknown): value is OnboardingDraft & {
@@ -337,19 +293,24 @@ function mealItemToRow(item: MealItem, mealId: string, userId: string) {
   };
 }
 
-const AppStateContext = createContext<AppStateContextValue | null>(null);
-
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PersistedState>(loadInitialState);
   const [draftScanMeal, setDraftScanMeal] = useState<DraftScanMeal | null>(null);
   const [pendingScanPhoto, setPendingScanPhoto] = useState<string | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const supabaseConfigured = isSupabaseConfigured();
+  const [authReady, setAuthReady] = useState(!supabaseConfigured);
+  const [authError, setAuthError] = useState<string | null>(
+    supabaseConfigured ? null : 'Supabase non configuré : vérifie app/.env.local puis redémarre Vite.',
+  );
+  const authGenerationRef = useRef(0);
   const stateRef = useRef(state);
   const mealWriteQueueRef = useRef<Record<string, Promise<void>>>({});
-  stateRef.current = state;
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   const applyAuthenticatedUser = async (user: User | null) => {
+    const generation = ++authGenerationRef.current;
     if (!user) {
       // Never leave a previous account's cached records visible after the session expires.
       setState((prev) => ({
@@ -362,19 +323,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const client = getSupabaseClient();
-      const profile = await loadOrCreateProfile(client, user, stateRef.current.onboardingDraft);
-      const collections = await loadRemoteCollections(client, user.id);
+      const client = await getConfiguredSupabaseClient();
       const previousUserId = localStorage.getItem(ACTIVE_USER_KEY);
+      const accountChanged = Boolean(previousUserId && previousUserId !== user.id);
+      const localDraft = accountChanged ? DEFAULT_ONBOARDING : stateRef.current.onboardingDraft;
+      const profile = await loadOrCreateProfile(client, user, localDraft);
+      const collections = await loadRemoteCollections(client, user.id);
+      if (generation !== authGenerationRef.current) return;
       if (previousUserId !== user.id) {
-        // Local demo data is not attributable to the new account. Clear it rather than leak it,
-        // while retaining the onboarding draft needed to complete a new account profile.
+        // Account records come from Supabase. A draft from a different account is never reused.
         setState({
           ...EMPTY_STATE,
           isAuthenticated: true,
           profile,
           ...collections,
-          onboardingDraft: stateRef.current.onboardingDraft,
+          onboardingDraft: profile ? DEFAULT_ONBOARDING : localDraft,
           aiConsentAccepted: stateRef.current.aiConsentAccepted,
         });
       } else {
@@ -383,53 +346,62 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           isAuthenticated: true,
           profile,
           ...collections,
+          onboardingDraft: profile ? DEFAULT_ONBOARDING : localDraft,
         }));
       }
       localStorage.setItem(ACTIVE_USER_KEY, user.id);
       setAuthError(null);
     } catch (error) {
+      if (generation !== authGenerationRef.current) return;
       setAuthError(error instanceof Error ? error.message : 'Impossible de charger le profil Supabase.');
       setState((prev) => ({ ...prev, isAuthenticated: true, profile: null }));
     } finally {
-      setAuthReady(true);
+      if (generation === authGenerationRef.current) setAuthReady(true);
     }
   };
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) {
-      setState((prev) => ({ ...prev, isAuthenticated: false, profile: null }));
-      setAuthError('Supabase non configuré : vérifie app/.env.local puis redémarre Vite.');
-      setAuthReady(true);
-      return;
-    }
+    if (!supabaseConfigured) return;
 
-    const client = getSupabaseClient();
     let active = true;
-    const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
-      queueMicrotask(() => {
-        if (active) void applyAuthenticatedUser(session?.user ?? null);
-      });
-    });
-
-    void client.auth.getSession().then(({ data, error }) => {
+    let unsubscribe: () => void = () => {};
+    void getConfiguredSupabaseClient().then((client) => {
       if (!active) return;
-      if (error) setAuthError(error.message);
-      return applyAuthenticatedUser(data.session?.user ?? null);
+      const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
+        queueMicrotask(() => {
+          if (active) void applyAuthenticatedUser(session?.user ?? null);
+        });
+      });
+      unsubscribe = () => authListener.subscription.unsubscribe();
+
+      void client.auth.getSession().then(({ data, error }) => {
+        if (!active) return;
+        if (error) setAuthError(error.message);
+        return applyAuthenticatedUser(data.session?.user ?? null);
+      }).catch((error: unknown) => {
+        if (!active) return;
+        setAuthError(error instanceof Error ? error.message : 'Impossible de restaurer la session.');
+        setAuthReady(true);
+      });
     }).catch((error: unknown) => {
       if (!active) return;
-      setAuthError(error instanceof Error ? error.message : 'Impossible de restaurer la session.');
+      setAuthError(error instanceof Error ? error.message : 'Impossible de charger la configuration Supabase.');
       setAuthReady(true);
     });
 
     return () => {
       active = false;
-      authListener.subscription.unsubscribe();
+      authGenerationRef.current += 1;
+      unsubscribe();
     };
-  }, []);
+  }, [supabaseConfigured]);
 
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      onboardingDraft: state.onboardingDraft,
+      aiConsentAccepted: state.aiConsentAccepted,
+    }));
   }, [state]);
 
   const authenticateWithPassword = async ({
@@ -441,7 +413,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     password: string;
     isSignUp: boolean;
   }): Promise<{ needsEmailConfirmation: boolean }> => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
 
     if (isSignUp) {
       const { data, error } = await client.auth.signUp({
@@ -461,7 +433,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const { error } = await client.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },
@@ -470,13 +442,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const saveOnboardingProfile = async () => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const { data, error } = await client.auth.getUser();
     if (error) throw error;
     if (!data.user) throw new Error('Connecte-toi avant d’enregistrer ton profil.');
     const profile = await loadOrCreateProfile(client, data.user, stateRef.current.onboardingDraft);
     if (!profile) throw new Error('Complète toutes les informations du profil avant de continuer.');
-    setState((prev) => ({ ...prev, isAuthenticated: true, profile }));
+    setState((prev) => ({ ...prev, isAuthenticated: true, profile, onboardingDraft: DEFAULT_ONBOARDING }));
   };
 
   const updateOnboarding = (patch: Partial<OnboardingDraft>) => {
@@ -487,7 +459,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const { error } = await client.auth.signOut();
     if (error) throw error;
     localStorage.removeItem(ACTIVE_USER_KEY);
@@ -498,7 +470,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const deleteAccount = async (): Promise<void> => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const { error } = await client.functions.invoke('delete-account', { body: {} });
     if (error) throw error;
     await client.auth.signOut({ scope: 'local' });
@@ -512,7 +484,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const updateProfileGoals = async (
     patch: Partial<Pick<UserProfile, 'dailyKcal' | 'carbsG' | 'proteinG' | 'fatG' | 'targetWeightKg'>>,
   ) => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
     const payload: Record<string, number> = {};
     if (patch.dailyKcal !== undefined) payload.daily_kcal = patch.dailyKcal;
@@ -537,7 +509,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     dateKey = toLocalDateKey(),
   ): Promise<Meal> => {
     if (draft.items.length === 0) throw new Error('Ajoute au moins un ingrédient avant d’enregistrer ce repas.');
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
     const photoPath = await uploadMealPhoto(client, user.id, draft.photoUrl);
     const now = new Date();
@@ -594,25 +566,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
     const previousWrite = mealWriteQueueRef.current[updated.id] ?? Promise.resolve();
     const nextWrite = previousWrite.catch(() => undefined).then(async () => {
-      const client = getSupabaseClient();
+      const client = await getConfiguredSupabaseClient();
       const user = await requireCurrentUser(client);
-      const { error: mealError } = await client.from('meals').update({
-        name: updated.name,
-        meal_type: updated.mealType,
-        meal_date: updated.date,
-        portions: updated.portions,
-        is_favorite: Boolean(updated.isFavorite),
-      }).eq('id', updated.id).eq('user_id', user.id);
-      if (mealError) throw mealError;
-
-      const { error: removeItemsError } = await client.from('meal_items')
-        .delete().eq('meal_id', updated.id).eq('user_id', user.id);
-      if (removeItemsError) throw removeItemsError;
-      if (updated.items.length > 0) {
-        const { error: insertItemsError } = await client.from('meal_items')
-          .insert(updated.items.map((item) => mealItemToRow(item, updated.id, user.id)));
-        if (insertItemsError) throw insertItemsError;
-      }
+      const { error } = await client.rpc('update_meal_with_items', {
+        p_meal_id: updated.id,
+        p_name: updated.name,
+        p_meal_type: updated.mealType,
+        p_meal_date: updated.date,
+        p_portions: updated.portions,
+        p_is_favorite: Boolean(updated.isFavorite),
+        p_items: updated.items.map((item) => mealItemToRow(item, updated.id, user.id)),
+      });
+      if (error) throw error;
     });
     mealWriteQueueRef.current[updated.id] = nextWrite;
 
@@ -635,7 +600,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const deleteMeal = async (mealId: string): Promise<void> => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
     const meal = stateRef.current.meals.find((item) => item.id === mealId);
     const { data: row, error: readError } = await client.from('meals')
@@ -652,7 +617,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const meal = stateRef.current.meals.find((item) => item.id === mealId);
     if (!meal) return;
     const next = !meal.isFavorite;
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
     const { error } = await client.from('meals').update({ is_favorite: next })
       .eq('id', mealId).eq('user_id', user.id);
@@ -664,34 +629,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const saveFood = async (input: Omit<FoodItem, 'id'> & { id?: string }): Promise<FoodItem> => {
-    const client = getSupabaseClient();
-    const user = await requireCurrentUser(client);
+    const client = await getConfiguredSupabaseClient();
+    await requireCurrentUser(client);
     const foodId = input.id ?? crypto.randomUUID();
     const existing = Boolean(input.id);
-    const row = {
-      id: foodId,
-      user_id: user.id,
-      name: input.name,
-      is_recipe: input.isRecipe,
-      serving_label: input.servingLabel,
-      serving_grams: input.servingGrams,
-      kcal: input.kcal,
-      carbs_g: input.carbsG,
-      protein_g: input.proteinG,
-      fat_g: input.fatG,
-      is_favorite: Boolean(input.isFavorite),
-    };
-    const { error } = await client.from('foods').upsert(row, { onConflict: 'id' });
-    if (error) throw error;
-
-    const { error: clearError } = await client.from('recipe_items')
-      .delete().eq('recipe_id', foodId).eq('user_id', user.id);
-    if (clearError) throw clearError;
-    if (input.isRecipe && input.ingredients?.length) {
-      const recipeRows = input.ingredients.map((item) => ({
+    const { error } = await client.rpc('save_food_with_ingredients', {
+      p_food_id: foodId,
+      p_name: input.name,
+      p_is_recipe: input.isRecipe,
+      p_serving_label: input.servingLabel,
+      p_serving_grams: input.servingGrams,
+      p_kcal: input.kcal,
+      p_carbs_g: input.carbsG,
+      p_protein_g: input.proteinG,
+      p_fat_g: input.fatG,
+      p_is_favorite: Boolean(input.isFavorite),
+      p_ingredients: (input.isRecipe ? input.ingredients ?? [] : []).map((item) => ({
         id: item.id,
-        recipe_id: foodId,
-        user_id: user.id,
         name: item.name,
         grams: item.grams,
         count: Math.max(1, Math.floor(item.count ?? 1)),
@@ -699,10 +653,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         carbs_per_100g: item.per100g.carbs,
         protein_per_100g: item.per100g.protein,
         fat_per_100g: item.per100g.fat,
-      }));
-      const { error: ingredientsError } = await client.from('recipe_items').insert(recipeRows);
-      if (ingredientsError) throw ingredientsError;
-    }
+      })),
+    });
+    if (error) throw error;
 
     const saved: FoodItem = { ...input, id: foodId };
     setState((prev) => ({
@@ -715,7 +668,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const deleteFood = async (foodId: string): Promise<void> => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
     const { error } = await client.from('foods').delete().eq('id', foodId).eq('user_id', user.id);
     if (error) throw error;
@@ -726,7 +679,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const food = stateRef.current.foods.find((item) => item.id === foodId);
     if (!food) return;
     const next = !food.isFavorite;
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
     const { error } = await client.from('foods').update({ is_favorite: next })
       .eq('id', foodId).eq('user_id', user.id);
@@ -746,11 +699,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const factor = 100 / Math.max(1, food.servingGrams);
     const items: MealItem[] =
       food.isRecipe && food.ingredients && food.ingredients.length > 0
-        ? food.ingredients.map((ing) => ({ ...ing, id: crypto.randomUUID() }))
+        ? scaleMealItemsForPortions(food.ingredients, portions).map((ing) => ({ ...ing, id: crypto.randomUUID() }))
         : [{
             id: crypto.randomUUID(),
             name: food.name,
-            grams: food.servingGrams,
+            grams: Math.round(food.servingGrams * portions * 100) / 100,
             per100g: {
               kcal: Math.round(food.kcal * factor),
               carbs: Math.round(food.carbsG * factor * 10) / 10,
@@ -769,7 +722,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const saveWaterForDate = async (dateKey: string, ml: number): Promise<void> => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
     const amount = Math.max(0, Math.min(20000, Math.round(ml)));
     const { error } = await client.from('water_logs').upsert({
@@ -782,7 +735,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const addWeightEntry = async (weightKg: number, dateKey = toLocalDateKey()): Promise<void> => {
-    const client = getSupabaseClient();
+    const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
     const amount = Math.round(weightKg * 10) / 10;
     const { error } = await client.from('weight_logs').upsert({
@@ -842,10 +795,4 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
-}
-
-export function useAppState() {
-  const ctx = useContext(AppStateContext);
-  if (!ctx) throw new Error('useAppState must be used inside AppStateProvider');
-  return ctx;
 }

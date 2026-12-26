@@ -2,7 +2,7 @@ import { ArrowLeft, CheckCircle2, Mars, Venus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { ACTIVITY_LABELS, calculateBmi } from '../lib/nutrition';
 import type { ActivityLevel, Sex } from '../types/calrepas';
 

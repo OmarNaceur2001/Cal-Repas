@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { formatDecimalFr, formatMealDateLabel, formatNumberFr } from '../lib/date';
 import { computeItemNutrition, computeMealTotals, MEAL_TYPE_LABELS } from '../lib/nutrition';
 

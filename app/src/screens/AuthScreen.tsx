@@ -2,7 +2,7 @@ import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { isSupabaseConfigured } from '../lib/supabase';
 
 export function AuthScreen() {
@@ -151,7 +151,7 @@ export function AuthScreen() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="6 caractères minimum"
+                placeholder="8 caractères minimum"
                 autoComplete={isLogin ? 'current-password' : 'new-password'}
                 className="w-full min-h-[48px] pl-4 pr-12 rounded-lg bg-surface border border-outline-variant text-body-md text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none"
               />

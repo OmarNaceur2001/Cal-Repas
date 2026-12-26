@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { useNavigate } from 'react-router';
 import { AiConsentModal } from '../components/AiConsentModal';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { compressImageFile } from '../lib/image';
 
 const MAX_CAPTURE_DIMENSION = 1280;
@@ -145,8 +145,11 @@ export function ScannerScreen() {
   }, []);
   useEffect(() => {
     if (isNative) return;
-    void startWebCamera();
-    return stopWebCamera;
+    const timer = window.setTimeout(() => void startWebCamera(), 0);
+    return () => {
+      window.clearTimeout(timer);
+      stopWebCamera();
+    };
   }, [isNative, startWebCamera, stopWebCamera]);
 
   const runWithConsent = (action: () => void) => {

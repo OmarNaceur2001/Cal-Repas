@@ -2,7 +2,7 @@ import { ArrowLeft, BadgeCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { formatDecimalFr, formatNumberFr } from '../lib/date';
 import { calculateDailyPlan } from '../lib/nutrition';
 
@@ -191,7 +191,7 @@ export function DailyPlanScreen() {
           }}
           className="w-full inline-flex items-center justify-center min-h-[52px] px-6 rounded-full bg-primary text-on-primary hover:opacity-90 active:scale-[0.98] transition-transform duration-120 text-label-lg"
         >
-          {saving ? 'Enregistrement…' : 'C&apos;est parti'}
+          {saving ? 'Enregistrement…' : "C'est parti"}
         </button>
       </footer>
     </MobileShell>

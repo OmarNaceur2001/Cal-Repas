@@ -3,16 +3,21 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CalRepasLogo } from '../components/CalRepasLogo';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { formatDecimalFr, formatNumberFr, getCurrentWeekDays, toLocalDateKey } from '../lib/date';
 import { computeMealTotals } from '../lib/nutrition';
+import { useLocalToday } from '../lib/useLocalToday';
 
 export function HomeScreen() {
   const navigate = useNavigate();
   const { state } = useAppState();
-  const todayKey = toLocalDateKey();
-  const weekDays = useMemo(() => getCurrentWeekDays(), []);
-  const [selectedDate, setSelectedDate] = useState(todayKey);
+  const today = useLocalToday();
+  const todayKey = toLocalDateKey(today);
+  const weekDays = useMemo(() => getCurrentWeekDays(today), [today]);
+  const [selectedDateState, setSelectedDate] = useState<string | null>(null);
+  const selectedDate = selectedDateState && weekDays.some((day) => day.dateKey === selectedDateState)
+    ? selectedDateState
+    : todayKey;
 
   const profile = state.profile;
   const targetKcal = profile?.dailyKcal ?? 2000;
@@ -48,8 +53,8 @@ export function HomeScreen() {
     const dates = new Set(state.meals.map((m) => m.date));
     if (dates.size === 0) return 0;
     let streak = 0;
-    const cursor = new Date();
-    if (!dates.has(toLocalDateKey(cursor))) {
+    const cursor = new Date(today);
+    if (!dates.has(todayKey)) {
       cursor.setDate(cursor.getDate() - 1);
     }
     while (dates.has(toLocalDateKey(cursor))) {
@@ -57,7 +62,7 @@ export function HomeScreen() {
       cursor.setDate(cursor.getDate() - 1);
     }
     return streak;
-  }, [state.meals]);
+  }, [state.meals, today, todayKey]);
 
   const remainingKcal = Math.max(0, targetKcal - dayTotals.kcal);
   const progressRatio = Math.min(1, dayTotals.kcal / Math.max(1, targetKcal));

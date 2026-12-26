@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { PluginListenerHandle } from '@capacitor/core';
 import { useNavigate } from 'react-router';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 
 interface DetectedBarcode {
   rawValue: string;
