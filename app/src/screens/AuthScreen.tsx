@@ -44,7 +44,7 @@ export function AuthScreen() {
       }
       navigate('/accueil', { replace: true });
     } catch (err) {
-      setError(getLocalizedClientError(err, t, 'auth.failed'));
+      setError(getLocalizedClientError(err, t, isLogin ? 'auth.failed' : 'auth.createFailed'));
     } finally {
       setLoading(false);
     }

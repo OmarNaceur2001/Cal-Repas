@@ -31,10 +31,26 @@ const CLIENT_ERROR_KEYS: Record<string, string> = {
   CALREPAS_IMAGE_BAD_FORMAT: 'errors.image',
 };
 
+const AUTH_ERROR_KEYS: Record<string, string> = {
+  invalid_credentials: 'auth.credentials',
+  email_not_confirmed: 'auth.emailNotConfirmed',
+  user_already_exists: 'auth.alreadyExists',
+  user_already_registered: 'auth.alreadyExists',
+  identity_already_exists: 'auth.alreadyExists',
+  email_address_invalid: 'auth.invalidEmail',
+  signup_disabled: 'auth.signupDisabled',
+  over_request_rate_limit: 'auth.rateLimited',
+  weak_password: 'auth.passwordWeak',
+};
+
 export function getLocalizedClientError(error: unknown, t: Translate, fallbackKey: string): string {
   const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
+  const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code.toLowerCase()
+    : '';
+  const authKey = AUTH_ERROR_KEYS[code];
+  if (authKey) return t(authKey);
   if (!message) return t(fallbackKey);
-
   const key = CLIENT_ERROR_KEYS[message.trim()];
   if (key) return t(key);
 
@@ -49,6 +65,8 @@ export function getLocalizedClientError(error: unknown, t: Translate, fallbackKe
   if (normalized.includes('user already registered') || normalized.includes('already registered')) return t('auth.alreadyExists');
   if (normalized.includes('password should be at least') || normalized.includes('password must be at least')) return t('auth.passwordLength');
   if (normalized.includes('weak password') || normalized.includes('password is too weak')) return t('auth.passwordWeak');
+  if (normalized.includes('signups not allowed') || normalized.includes('signup is disabled')) return t('auth.signupDisabled');
+  if (normalized.includes('rate limit') || normalized.includes('too many requests')) return t('auth.rateLimited');
   return t(fallbackKey);
 }
 

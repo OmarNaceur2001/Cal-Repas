@@ -11,13 +11,13 @@ export function LanguageSelector({ className = '' }: { className?: string }) {
   ];
 
   return (
-    <label className={`inline-flex items-center gap-2 text-label-sm text-ink-muted ${className}`}>
+    <label className={`inline-flex shrink-0 items-center gap-2 text-label-sm text-ink-muted ${className}`}>
       <span className="sr-only">{t('common.language')}</span>
       <select
         aria-label={t('common.language')}
         value={preference}
         onChange={(event) => setLanguagePreference(event.target.value as LanguagePreference)}
-        className="min-h-[40px] max-w-[190px] rounded-full border border-outline-variant bg-surface px-3 text-label-md text-ink focus:border-primary focus:outline-none"
+        className="min-h-[44px] min-w-[176px] w-[176px] shrink-0 cursor-pointer rounded-full border border-outline-variant bg-surface px-3 text-label-md text-ink focus:border-primary focus:outline-none"
       >
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>

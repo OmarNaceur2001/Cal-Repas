@@ -102,6 +102,8 @@ describe('translation catalogs', () => {
       .toBe(catalogs.ar['errors.largeImage']);
     expect(getLocalizedClientError(new Error('Invalid login credentials'), translate, 'auth.failed'))
       .toBe(catalogs.ar['auth.credentials']);
+    expect(getLocalizedClientError(Object.assign(new Error('Signup unavailable'), { code: 'signup_disabled' }), translate, 'auth.createFailed'))
+      .toBe(catalogs.ar['auth.signupDisabled']);
     expect(getLocalizedClientError(new Error('Unknown provider details'), translate, 'common.error'))
       .toBe(catalogs.ar['common.error']);
   });

@@ -157,6 +157,7 @@ export function DescribeMealScreen() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t('describe.placeholder')}
+              dir="auto"
               className="w-full p-3 rounded-lg bg-surface-low border-0 text-body-md text-ink placeholder:text-ink-muted focus:outline-none resize-none"
             />
           </label>
@@ -167,7 +168,7 @@ export function DescribeMealScreen() {
             </p>
           )}
 
-          <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             {SpeechRecognitionCtor ? (
               <button
                 type="button"
@@ -180,14 +181,16 @@ export function DescribeMealScreen() {
                 <span>{listening ? t('describe.stop') : t('describe.dictate')}</span>
               </button>
             ) : (
-              <div />
+              <p role="note" className="min-w-0 flex-1 text-label-sm text-ink-muted">
+                {t('describe.voiceUnsupported')}
+              </p>
             )}
 
             <button
               type="button"
               disabled={estimating}
               onClick={handleEstimate}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-5 rounded-full bg-primary text-on-primary text-label-lg hover:opacity-90"
+              className="inline-flex shrink-0 items-center gap-1.5 min-h-[44px] px-5 rounded-full bg-primary text-on-primary text-label-lg hover:opacity-90"
             >
               <Sparkles className="w-[18px] h-[18px]" aria-hidden="true" />
               <span>{estimating ? t('describe.analyzing') : t('describe.estimate')}</span>
