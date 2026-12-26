@@ -5,10 +5,14 @@ on:
     branches:
       - main
       - phase-1-screen-integration
+      - fix/functional-backend
   pull_request:
     paths:
       - "app/**"
       - ".github/workflows/calrepas-app.yml"
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
@@ -31,3 +35,11 @@ jobs:
         run: npm run build
       - name: Run unit tests
         run: npx vitest run
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+          cache: true
+      - name: Type-check Supabase Edge Functions
+        working-directory: .
+        run: deno check --no-lock supabase/functions/analyze-meal/index.ts supabase/functions/delete-account/index.ts

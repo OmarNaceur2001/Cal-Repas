@@ -3,8 +3,9 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { HeaderBar } from '../components/HeaderBar';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { formatNumberFr, toLocalDateKey } from '../lib/date';
+import { useLocalToday } from '../lib/useLocalToday';
 
 const QUICK_AMOUNTS = [
   { ml: 250, label: '1 verre' },
@@ -15,24 +16,35 @@ const QUICK_AMOUNTS = [
 export function HydrationScreen() {
   const navigate = useNavigate();
   const { state, saveWaterForDate } = useAppState();
-  const todayKey = toLocalDateKey();
+  const today = useLocalToday();
+  const todayKey = toLocalDateKey(today);
   const goalMl = state.profile?.waterGoalMl ?? 2000;
 
-  const [waterMl, setWaterMl] = useState<number>(state.waterLogs[todayKey] ?? 0);
-  const [history, setHistory] = useState<number[]>([]);
+  const [waterState, setWaterState] = useState<{ dateKey: string; waterMl: number; history: number[] }>({
+    dateKey: '', waterMl: 0, history: [],
+  });
+  const waterMl = waterState.dateKey === todayKey ? waterState.waterMl : state.waterLogs[todayKey] ?? 0;
+  const history = waterState.dateKey === todayKey ? waterState.history : [];
   const [customMl, setCustomMl] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const addWater = (amount: number) => {
     if (amount <= 0) return;
-    setHistory((prev) => [...prev, waterMl]);
-    setWaterMl((prev) => Math.min(10000, prev + amount));
+    setWaterState((prev) => ({
+      dateKey: todayKey,
+      waterMl: Math.min(10000, (prev.dateKey === todayKey ? prev.waterMl : state.waterLogs[todayKey] ?? 0) + amount),
+      history: [
+        ...(prev.dateKey === todayKey ? prev.history : []),
+        prev.dateKey === todayKey ? prev.waterMl : state.waterLogs[todayKey] ?? 0,
+      ],
+    }));
   };
 
   const handleUndo = () => {
     if (history.length === 0) return;
     const prevVal = history[history.length - 1];
-    setHistory((h) => h.slice(0, -1));
-    setWaterMl(prevVal);
+    setWaterState({ dateKey: todayKey, waterMl: prevVal, history: history.slice(0, -1) });
   };
 
   const handleCustomSubmit = (e: FormEvent) => {
@@ -43,9 +55,18 @@ export function HydrationScreen() {
     setCustomMl('');
   };
 
-  const handleSave = () => {
-    saveWaterForDate(todayKey, waterMl);
-    navigate(-1);
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await saveWaterForDate(todayKey, waterMl);
+      navigate(-1);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Impossible d’enregistrer ton hydratation.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const circumference = 414.69;
@@ -158,12 +179,14 @@ export function HydrationScreen() {
       </div>
 
       <footer className="pt-6 pb-2">
+        {saveError && <p role="alert" className="mb-3 text-label-md text-error">{saveError}</p>}
         <button
           type="button"
+          disabled={saving}
           onClick={handleSave}
           className="w-full min-h-[52px] px-6 rounded-full bg-primary text-on-primary text-label-lg hover:opacity-90"
         >
-          Enregistrer l&apos;hydratation
+          {saving ? 'Enregistrement…' : 'Enregistrer l’hydratation'}
         </button>
       </footer>
     </MobileShell>

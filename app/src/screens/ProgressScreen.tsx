@@ -3,20 +3,21 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import { MobileShell } from '../components/MobileShell';
-import { useAppState } from '../context/AppStateContext';
+import { useAppState } from '../context/useAppState';
 import { formatDecimalFr, formatNumberFr, formatShortFrenchDate, toLocalDateKey } from '../lib/date';
 import { computeMealTotals } from '../lib/nutrition';
+import { useLocalToday } from '../lib/useLocalToday';
 
 export function ProgressScreen() {
   const navigate = useNavigate();
   const { state } = useAppState();
   const [period, setPeriod] = useState<'week' | 'month'>('week');
+  const today = useLocalToday();
 
   const targetKcal = state.profile?.dailyKcal ?? 2000;
   const daysCount = period === 'week' ? 7 : 30;
 
   const { chartData, avgKcal, macroPct, streakDays, hasAnyData } = useMemo(() => {
-    const today = new Date();
     const mealsByDate = new Map<string, { kcal: number; carbs: number; protein: number; fat: number }>();
 
     for (const meal of state.meals) {
@@ -64,7 +65,7 @@ export function ProgressScreen() {
 
     // Streak
     let streak = 0;
-    const cursor = new Date();
+    const cursor = new Date(today);
     if (!mealsByDate.has(toLocalDateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
     while (mealsByDate.has(toLocalDateKey(cursor))) {
       streak += 1;
@@ -78,7 +79,7 @@ export function ProgressScreen() {
       streakDays: streak,
       hasAnyData: activeDays > 0,
     };
-  }, [state.meals, daysCount, period]);
+  }, [state.meals, daysCount, period, today]);
 
   const delta = avgKcal > 0 ? avgKcal - targetKcal : 0;
   const latestWeight = state.weightLogs[state.weightLogs.length - 1]?.weightKg ?? state.profile?.currentWeightKg;

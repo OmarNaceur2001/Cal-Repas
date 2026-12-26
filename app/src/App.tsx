@@ -1,42 +1,44 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AndroidBackHandler } from './components/AndroidBackHandler';
 import { AppStateProvider } from './context/AppStateContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { AnalysingScreen } from './screens/AnalysingScreen';
-import { AuthScreen } from './screens/AuthScreen';
-import { BarcodeScannerScreen } from './screens/BarcodeScannerScreen';
-import { CorrectAnalysisScreen } from './screens/CorrectAnalysisScreen';
-import { DailyPlanScreen } from './screens/DailyPlanScreen';
-import { DescribeMealScreen } from './screens/DescribeMealScreen';
-import { ForgotPasswordScreen } from './screens/ForgotPasswordScreen';
-import { GoalSelectionScreen } from './screens/GoalSelectionScreen';
-import { HomeScreen } from './screens/HomeScreen';
-import { HydrationScreen } from './screens/HydrationScreen';
-import { MealDetailScreen } from './screens/MealDetailScreen';
-import { MealResultScreen } from './screens/MealResultScreen';
-import { NoFoodErrorScreen } from './screens/NoFoodErrorScreen';
-import { ProfileSetupScreen } from './screens/ProfileSetupScreen';
-import { ProgressScreen } from './screens/ProgressScreen';
-import { ScannerScreen } from './screens/ScannerScreen';
-import { SplashScreen } from './screens/SplashScreen';
-import { WeightScreen } from './screens/WeightScreen';
-import { WelcomeCarouselScreen } from './screens/WelcomeCarouselScreen';
-import {
-  AccountDeletionPage,
-  FoodEditorScreen,
-  FoodsScreen,
-  GoalsScreen,
-  PaywallScreen,
-  PrivacyScreen,
-  ProfileScreen,
-  SettingsScreen,
-  TermsScreen,
-} from './screens/LibraryProfileScreens';
+
+const AnalysingScreen = lazy(() => import('./screens/AnalysingScreen').then((module) => ({ default: module.AnalysingScreen })));
+const AuthScreen = lazy(() => import('./screens/AuthScreen').then((module) => ({ default: module.AuthScreen })));
+const BarcodeScannerScreen = lazy(() => import('./screens/BarcodeScannerScreen').then((module) => ({ default: module.BarcodeScannerScreen })));
+const CorrectAnalysisScreen = lazy(() => import('./screens/CorrectAnalysisScreen').then((module) => ({ default: module.CorrectAnalysisScreen })));
+const DailyPlanScreen = lazy(() => import('./screens/DailyPlanScreen').then((module) => ({ default: module.DailyPlanScreen })));
+const DescribeMealScreen = lazy(() => import('./screens/DescribeMealScreen').then((module) => ({ default: module.DescribeMealScreen })));
+const ForgotPasswordScreen = lazy(() => import('./screens/ForgotPasswordScreen').then((module) => ({ default: module.ForgotPasswordScreen })));
+const GoalSelectionScreen = lazy(() => import('./screens/GoalSelectionScreen').then((module) => ({ default: module.GoalSelectionScreen })));
+const HomeScreen = lazy(() => import('./screens/HomeScreen').then((module) => ({ default: module.HomeScreen })));
+const HydrationScreen = lazy(() => import('./screens/HydrationScreen').then((module) => ({ default: module.HydrationScreen })));
+const MealDetailScreen = lazy(() => import('./screens/MealDetailScreen').then((module) => ({ default: module.MealDetailScreen })));
+const MealResultScreen = lazy(() => import('./screens/MealResultScreen').then((module) => ({ default: module.MealResultScreen })));
+const NoFoodErrorScreen = lazy(() => import('./screens/NoFoodErrorScreen').then((module) => ({ default: module.NoFoodErrorScreen })));
+const ProfileSetupScreen = lazy(() => import('./screens/ProfileSetupScreen').then((module) => ({ default: module.ProfileSetupScreen })));
+const ProgressScreen = lazy(() => import('./screens/ProgressScreen').then((module) => ({ default: module.ProgressScreen })));
+const ScannerScreen = lazy(() => import('./screens/ScannerScreen').then((module) => ({ default: module.ScannerScreen })));
+const SplashScreen = lazy(() => import('./screens/SplashScreen').then((module) => ({ default: module.SplashScreen })));
+const WeightScreen = lazy(() => import('./screens/WeightScreen').then((module) => ({ default: module.WeightScreen })));
+const WelcomeCarouselScreen = lazy(() => import('./screens/WelcomeCarouselScreen').then((module) => ({ default: module.WelcomeCarouselScreen })));
+
+const AccountDeletionPage = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.AccountDeletionPage })));
+const FoodEditorScreen = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.FoodEditorScreen })));
+const FoodsScreen = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.FoodsScreen })));
+const GoalsScreen = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.GoalsScreen })));
+const PaywallScreen = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.PaywallScreen })));
+const PrivacyScreen = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.PrivacyScreen })));
+const ProfileScreen = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.ProfileScreen })));
+const SettingsScreen = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.SettingsScreen })));
+const TermsScreen = lazy(() => import('./screens/LibraryProfileScreens').then((module) => ({ default: module.TermsScreen })));
 
 function AppRoutes() {
   return (
     <>
       <AndroidBackHandler />
+      <Suspense fallback={<div role="status" aria-live="polite" className="min-h-[100dvh] flex items-center justify-center bg-bg text-ink">Chargement…</div>}>
       <Routes>
         <Route path="/" element={<SplashScreen />} />
         <Route path="/bienvenue" element={<WelcomeCarouselScreen />} />
@@ -72,6 +74,7 @@ function AppRoutes() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </>
   );
 }

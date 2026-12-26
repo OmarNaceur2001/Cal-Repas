@@ -1,15 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ThemeMode } from '../types/calrepas';
-
-interface ThemeContextValue {
-  mode: ThemeMode;
-  resolvedTheme: 'light' | 'dark';
-  setMode: (mode: ThemeMode) => void;
-}
+import { ThemeContext } from './theme-context';
 
 const STORAGE_KEY = 'calrepas_theme_mode';
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function getSystemTheme(): 'light' | 'dark' {
   if (typeof window === 'undefined' || !window.matchMedia) return 'light';
@@ -54,10 +47,4 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-export function useTheme() {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error('useTheme must be used inside ThemeProvider');
-  return ctx;
 }
