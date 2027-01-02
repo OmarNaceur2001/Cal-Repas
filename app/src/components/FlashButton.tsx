@@ -14,6 +14,7 @@ export function FlashButton({ videoRef, native = false }: { videoRef: RefObject<
   const { t } = useI18n();
   const [available, setAvailable] = useState(false);
   const [on, setOn] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
   const useNative = native && Capacitor.isNativePlatform();
 
   useEffect(() => {
@@ -41,7 +42,18 @@ export function FlashButton({ videoRef, native = false }: { videoRef: RefObject<
     };
   }, [useNative, videoRef]);
 
+  // Shows why the flash cannot be used, with the camera name to help diagnose it.
+  const explain = (detail?: string) => {
+    const camera = videoTrack(videoRef.current)?.label;
+    setMessage([t('flash.unavailable'), camera, detail].filter(Boolean).join(' · '));
+    window.setTimeout(() => setMessage(null), 8000);
+  };
+
   const toggle = async () => {
+    if (!available) {
+      explain(videoTrack(videoRef.current) || useNative ? 'torch: no' : 'camera: off');
+      return;
+    }
     try {
       if (useNative) {
         await BarcodeScanner.toggleTorch();
@@ -51,22 +63,28 @@ export function FlashButton({ videoRef, native = false }: { videoRef: RefObject<
         });
       }
       setOn((value) => !value);
-    } catch {
-      setAvailable(false);
+    } catch (error) {
+      explain(error instanceof Error ? error.name : 'error');
     }
   };
 
   const Icon = on ? Flashlight : FlashlightOff;
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={() => void toggle()}
-      disabled={!available}
       aria-pressed={on}
       aria-label={t(!available ? 'flash.unavailable' : on ? 'flash.off' : 'flash.on')}
-      className={`w-[44px] h-[44px] rounded-full flex items-center justify-center border border-white/20 ${on ? 'bg-white text-black' : 'bg-black/50 text-white'} disabled:opacity-40`}
+      className={`w-[44px] h-[44px] rounded-full flex items-center justify-center border border-white/20 ${on ? 'bg-white text-black' : 'bg-black/50 text-white'} ${available ? '' : 'opacity-50'}`}
     >
       <Icon className="w-5 h-5" aria-hidden="true" />
     </button>
+    {message && (
+      <p role="status" dir="auto" className="absolute top-12 right-0 z-20 w-56 rounded-lg bg-black/85 px-3 py-2 text-label-md text-white">
+        {message}
+      </p>
+    )}
+    </div>
   );
 }

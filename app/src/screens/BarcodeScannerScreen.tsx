@@ -1,3 +1,4 @@
+import { openRearCamera } from '../lib/camera';
 import { FlashButton } from '../components/FlashButton';
 import { Barcode as BarcodeIcon, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -211,10 +212,7 @@ export function BarcodeScannerScreen() {
         const detector = new detectorConstructor({
           formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'],
         });
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: 'environment' } },
-        });
+        const stream = await openRearCamera();
         if (!active) {
           stream.getTracks().forEach((track) => track.stop());
           return;

@@ -1,3 +1,4 @@
+import { openRearCamera } from '../lib/camera';
 import { FlashButton } from '../components/FlashButton';
 import {
   Barcode,
@@ -60,10 +61,7 @@ export function ScannerScreen() {
     let stream: MediaStream | null = null;
 
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: 'environment' } },
-      });
+      stream = await openRearCamera();
 
       // React StrictMode can clean up the first mount while getUserMedia is pending.
       // Never attach a stream that belongs to an obsolete effect/request.
