@@ -22,7 +22,10 @@ interface BarcodeDetectorLike {
   detect(source: HTMLVideoElement): Promise<DetectedBarcode[]>;
 }
 
-type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
+type BarcodeDetectorConstructor = {
+  new (options?: { formats?: string[] }): BarcodeDetectorLike;
+  getSupportedFormats?: () => Promise<string[]>;
+};
 
 interface OpenFoodFactsProduct {
   product_name?: string;
@@ -47,6 +50,7 @@ export function BarcodeScannerScreen() {
   const handledRef = useRef(false);
   const [manualCode, setManualCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [cameraMessage, setCameraMessage] = useState(() => t('barcode.searching'));
 
@@ -81,6 +85,8 @@ export function BarcodeScannerScreen() {
         'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json?fields=product_name,brands,serving_size,nutriments',
         { headers: { Accept: 'application/json' } },
       );
+      // Open Food Facts answers 404 for unknown products.
+      if (response.status === 404) throw new Error(t('barcode.notFound'));
       if (!response.ok) throw new Error(t('barcode.lookupFailed'));
 
       const payload = (await response.json()) as OpenFoodFactsResponse;
@@ -196,7 +202,11 @@ export function BarcodeScannerScreen() {
         BarcodeDetector?: BarcodeDetectorConstructor;
       }).BarcodeDetector;
 
-      if (detectorConstructor) {
+      // Some browsers expose BarcodeDetector but cannot read product barcodes.
+      const supported = await detectorConstructor?.getSupportedFormats?.().catch((): string[] => []);
+      if (!active) return;
+
+      if (detectorConstructor && supported?.includes('ean_13')) {
         const detector = new detectorConstructor({
           formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'],
         });
@@ -273,7 +283,7 @@ export function BarcodeScannerScreen() {
       window.clearTimeout(timeoutId);
       void stopCamera();
     };
-  }, [lookupProduct, stopCamera, t]);
+  }, [attempt, lookupProduct, stopCamera, t]);
 
   return (
     <MobileShell className="barcode-native-camera-shell bg-[#111214] text-white justify-between relative overflow-hidden">
@@ -285,10 +295,10 @@ export function BarcodeScannerScreen() {
             playsInline
             autoPlay
             aria-label={t('barcode.camera')}
-            className="absolute inset-0 w-full h-full object-cover opacity-35"
+            className="absolute inset-0 w-full h-full object-cover"
           />
         )}
-        <div className="barcode-native-camera-shade absolute inset-0 bg-gradient-to-b from-[#1A1C1F]/70 via-[#111214]/70 to-black/80 pointer-events-none" />
+        <div className="barcode-native-camera-shade absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/30 pointer-events-none" />
 
         <header className="relative z-10 flex items-center justify-between px-5 pt-6">
           <button
@@ -361,6 +371,21 @@ export function BarcodeScannerScreen() {
         </form>
 
         {error && <p role="alert" className="rounded-lg bg-error-soft text-error px-4 py-3 text-label-md">{error}</p>}
+
+        {error && !loading && (
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setManualCode('');
+              setCameraMessage(t('barcode.searching'));
+              setAttempt((value) => value + 1);
+            }}
+            className="w-full min-h-[48px] rounded-full border border-outline-variant text-label-lg text-ink"
+          >
+            {t('barcode.retry')}
+          </button>
+        )}
 
         <button
           type="button"
