@@ -1,3 +1,5 @@
+import { UnitToggle } from '../components/UnitToggle';
+import { useUnits } from '../lib/useUnits';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowLeft, ChevronRight, CircleUserRound, Heart, Plus, Search,
@@ -251,19 +253,21 @@ export function GoalsScreen() {
   const [carbs, setCarbs] = useState(String(profile?.carbsG ?? 200));
   const [protein, setProtein] = useState(String(profile?.proteinG ?? 150));
   const [fat, setFat] = useState(String(profile?.fatG ?? 67));
-  const [target, setTarget] = useState(String(profile?.targetWeightKg ?? 65));
+  const { weightUnit, toWeight, fromWeight, minWeight, maxWeight } = useUnits();
+  const [target, setTarget] = useState(String(toWeight(profile?.targetWeightKg ?? 65)));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const minKcal = minKcalForSex(profile?.sex ?? 'female');
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const values = [kcal, carbs, protein, fat, target].map(Number);
+    values[4] = fromWeight(values[4]);
     if (values.some((v) => !Number.isFinite(v)) || values[0] < minKcal || values[0] > 5000 || values[1] < 50 || values[1] > 400 || values[2] < 50 || values[2] > 250 || values[3] < 20 || values[3] > 150 || values[4] < 30 || values[4] > 300) { setError(t('settings.goalsError')); return; }
     if (profile && calculateBmi(values[4], profile.heightCm) < 18.5) { setError(t('goals.bmiError')); return; }
     setSaving(true);
     setError('');
     try {
-      await updateProfileGoals({ dailyKcal: Math.round(values[0]), carbsG: Math.round(values[1]), proteinG: Math.round(values[2]), fatG: Math.round(values[3]), targetWeightKg: Math.round(values[4] * 10) / 10 });
+      await updateProfileGoals({ dailyKcal: Math.round(values[0]), carbsG: Math.round(values[1]), proteinG: Math.round(values[2]), fatG: Math.round(values[3]), targetWeightKg: values[4] });
       navigate('/profil');
     } catch (saveError) {
       setError(getLocalizedClientError(saveError, t, 'goals.saveFailed'));
@@ -278,7 +282,7 @@ export function GoalsScreen() {
       { label: 'common.protein', unit: 'g', value: protein, set: setProtein, min: 50, max: 250, step: 5 },
       { label: 'common.fat', unit: 'g', value: fat, set: setFat, min: 20, max: 150, step: 5 },
     ].map((item) => <section key={item.label} className={cardClass + ' flex flex-col gap-3'}><div className="flex items-center justify-between"><label htmlFor={item.label} className="text-title-md text-ink">{t(item.label)}</label><span className="text-label-md text-ink-muted">{item.unit}</span></div><input id={item.label} type="number" min={item.min} max={item.max} step={item.step} value={item.value} onChange={(e) => item.set(e.target.value)} className={fieldClass} /><input aria-label={`${t(item.label)} slider`} type="range" min={item.min} max={item.max} step={item.step} value={Math.min(item.max, Math.max(item.min, Number(item.value) || item.min))} onChange={(e) => item.set(e.target.value)} className="w-full accent-[#2FBF71]" /></section>)}
-    <section className={cardClass}><label className="text-title-md text-ink">{t('settings.targetWeight')}</label><input type="number" min="30" max="300" step="0.1" value={target} onChange={(e) => setTarget(e.target.value)} className={fieldClass + ' mt-2'} /></section>
+    <section className={cardClass}><label className="text-title-md text-ink">{t('settings.targetWeight', { wu: weightUnit })}</label><input type="number" min={minWeight} max={maxWeight} step="0.1" value={target} onChange={(e) => setTarget(e.target.value)} className={fieldClass + ' mt-2'} /></section>
     {error && <p role="alert" className="text-label-md text-error">{error}</p>}
     <button type="submit" disabled={saving} className="w-full min-h-[52px] rounded-full bg-primary text-on-primary text-label-lg">{saving ? t('common.saving') : t('foods.saveGoals')}</button>
   </form></MobileShell>;
@@ -294,7 +298,7 @@ export function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   return <MobileShell className="px-5 py-6 gap-4"><HeaderBar title={t('settings.title')} />
-    <section className={cardClass + ' flex flex-col gap-3'}><h2 className="text-title-lg text-ink">{t('settings.preferences')}</h2><div className="flex items-center justify-between"><div><p className="text-title-md text-ink">{t('settings.units')}</p><p className="text-label-md text-ink-muted">{t('settings.unitsValue')}</p></div><span className="text-label-md text-ink-muted">kg / cm</span></div><div className="flex items-center justify-between gap-2"><div><p className="text-title-md text-ink">{t('settings.language')}</p><p className="text-label-md text-ink-muted">{t('settings.languageApp')}</p></div><LanguageSelector /></div><div className="flex flex-col gap-2"><p className="text-title-md text-ink">{t('settings.appearance')}</p><div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-surface-low">{([{ value: 'light', label: 'settings.light', icon: Sun }, { value: 'dark', label: 'settings.dark', icon: Moon }, { value: 'auto', label: 'settings.auto', icon: Monitor }] as const).map((item) => <button key={item.value} type="button" onClick={() => setMode(item.value as ThemeMode)} className={`min-h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-label-sm ${mode === item.value ? 'bg-surface shadow-sm text-ink' : 'text-ink-muted'}`}><item.icon className="w-4 h-4" />{t(item.label)}</button>)}</div></div></section>
+    <section className={cardClass + ' flex flex-col gap-3'}><h2 className="text-title-lg text-ink">{t('settings.preferences')}</h2><div className="flex items-center justify-between"><div><p className="text-title-md text-ink">{t('settings.units')}</p><p className="text-label-md text-ink-muted">{t('settings.unitsValue')}</p></div><UnitToggle /></div><div className="flex items-center justify-between gap-2"><div><p className="text-title-md text-ink">{t('settings.language')}</p><p className="text-label-md text-ink-muted">{t('settings.languageApp')}</p></div><LanguageSelector /></div><div className="flex flex-col gap-2"><p className="text-title-md text-ink">{t('settings.appearance')}</p><div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-surface-low">{([{ value: 'light', label: 'settings.light', icon: Sun }, { value: 'dark', label: 'settings.dark', icon: Moon }, { value: 'auto', label: 'settings.auto', icon: Monitor }] as const).map((item) => <button key={item.value} type="button" onClick={() => setMode(item.value as ThemeMode)} className={`min-h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-label-sm ${mode === item.value ? 'bg-surface shadow-sm text-ink' : 'text-ink-muted'}`}><item.icon className="w-4 h-4" />{t(item.label)}</button>)}</div></div></section>
     <section className={cardClass + ' flex flex-col gap-1'}><h2 className="text-title-lg text-ink mb-1">{t('settings.infoPrivacy')}</h2><button type="button" onClick={() => navigate('/confidentialite')} className="min-h-12 flex items-center justify-between text-left"><span className="text-title-md text-ink">{t('settings.privacy')}</span><ChevronRight className="directional-forward w-4 h-4 text-ink-muted" /></button><button type="button" onClick={() => setAboutOpen(true)} className="min-h-12 flex items-center justify-between text-left"><span className="text-title-md text-ink">{t('settings.about')}</span><ChevronRight className="directional-forward w-4 h-4 text-ink-muted" /></button><button type="button" onClick={() => navigate('/abonnement')} className="min-h-12 flex items-center justify-between text-left"><span className="text-title-md text-ink">{t('settings.manageSubscription')}</span><ChevronRight className="directional-forward w-4 h-4 text-ink-muted" /></button></section>
     <section className={cardClass}><button type="button" onClick={() => navigate('/suppression-compte')} className="min-h-11 text-left text-title-md text-ink underline">{t('settings.deletePublic')}</button></section>
     <section className={cardClass + ' flex flex-col gap-2'}><h2 className="text-title-lg text-error">{t('settings.sensitive')}</h2><p className="text-body-md text-ink-muted">{t('settings.deleteWarning')}</p>{deleteError && <p role="alert" className="text-label-md text-error">{deleteError}</p>}<PageButton danger onClick={() => { setDeleteError(null); setDeleteOpen(true); }}><Trash2 className="w-4 h-4" />{t('settings.deleteAccount')}</PageButton></section>

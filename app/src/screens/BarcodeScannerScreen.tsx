@@ -1,4 +1,5 @@
-import { Barcode as BarcodeIcon, FlashlightOff, X } from 'lucide-react';
+import { FlashButton } from '../components/FlashButton';
+import { Barcode as BarcodeIcon, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import {
   BarcodeFormat,
@@ -318,14 +319,7 @@ export function BarcodeScannerScreen() {
             <span className="text-label-md text-white">{t('barcode.aim')}</span>
           </div>
 
-          <button
-            type="button"
-            disabled
-            aria-label={t('barcode.flashUnavailable')}
-            className="w-[44px] h-[44px] rounded-full bg-black/50 text-white/40 flex items-center justify-center border border-white/20"
-          >
-            <FlashlightOff className="w-5 h-5" aria-hidden="true" />
-          </button>
+          <FlashButton videoRef={videoRef} native />
         </header>
 
         <div className="relative z-10 flex-1 flex items-center justify-center px-8 py-6">

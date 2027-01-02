@@ -1,3 +1,4 @@
+import { useUnits } from '../lib/useUnits';
 import { BarChart2, ChevronRight, Flame, Scale } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -13,6 +14,7 @@ export function ProgressScreen() {
   const navigate = useNavigate();
   const { state } = useAppState();
   const { t, language, locale, formatNumber, plural } = useI18n();
+  const { weightUnit, weightNumber } = useUnits();
   const [period, setPeriod] = useState<'week' | 'month'>('week');
   const today = useLocalToday();
 
@@ -227,7 +229,7 @@ export function ProgressScreen() {
             <div className="flex flex-col">
               <span className="text-title-md text-ink">{t('progress.weightTracking')}</span>
               <span className="text-label-md text-ink-muted tabular-nums">
-                {latestWeight ? t('progress.currentWeight', { weight: formatNumber(latestWeight, { maximumFractionDigits: 1 }) }) : t('progress.firstWeighIn')}
+                {latestWeight ? t('progress.currentWeight', { weight: weightNumber(latestWeight), wu: weightUnit }) : t('progress.firstWeighIn')}
               </span>
             </div>
           </div>

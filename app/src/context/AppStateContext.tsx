@@ -756,7 +756,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const addWeightEntry = async (weightKg: number, dateKey = toLocalDateKey()): Promise<void> => {
     const client = await getConfiguredSupabaseClient();
     const user = await requireCurrentUser(client);
-    const amount = Math.round(weightKg * 10) / 10;
+    const amount = Math.round(weightKg * 100) / 100;
     const { error } = await client.from('weight_logs').upsert({
       user_id: user.id,
       log_date: dateKey,

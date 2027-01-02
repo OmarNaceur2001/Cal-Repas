@@ -1,8 +1,8 @@
+import { FlashButton } from '../components/FlashButton';
 import {
   Barcode,
   Camera,
   FileEdit,
-  FlashlightOff,
   Image as ImageIcon,
   ScanLine,
   X,
@@ -299,9 +299,7 @@ export function ScannerScreen() {
           <span className="text-label-md text-white">{t('scanner.inFrame')}</span>
         </div>
 
-        <div className="w-[44px] h-[44px] rounded-full bg-black/50 text-white flex items-center justify-center border border-white/20" aria-hidden="true">
-          <FlashlightOff className="w-5 h-5" />
-        </div>
+        {isNative ? <div className="w-[44px]" /> : <FlashButton videoRef={videoRef} />}
       </header>
 
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-8 py-6">

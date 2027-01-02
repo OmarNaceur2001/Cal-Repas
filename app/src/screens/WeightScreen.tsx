@@ -1,3 +1,4 @@
+import { useUnits } from '../lib/useUnits';
 import { Plus, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -11,6 +12,7 @@ import { useI18n } from '../i18n/useI18n';
 export function WeightScreen() {
   const { state, addWeightEntry } = useAppState();
   const { t, locale, language, formatNumber } = useI18n();
+  const { weightUnit, weightNumber, toWeight, fromWeight, minWeight, maxWeight } = useUnits();
   const [modalOpen, setModalOpen] = useState(false);
   const [weightInput, setWeightInput] = useState('');
   const [dateInput, setDateInput] = useState(toLocalDateKey());
@@ -37,13 +39,13 @@ export function WeightScreen() {
     () =>
       logs.slice(-30).map((entry) => ({
         dateLabel: formatShortDate(entry.date, locale),
-        weightKg: entry.weightKg,
+        weight: toWeight(entry.weightKg),
       })),
-    [logs, locale],
+    [logs, locale, toWeight],
   );
 
   const handleOpenModal = () => {
-    setWeightInput(currentKg !== null ? String(currentKg) : '');
+    setWeightInput(currentKg !== null ? String(toWeight(currentKg)) : '');
     setDateInput(toLocalDateKey());
     setError(null);
     setModalOpen(true);
@@ -51,15 +53,16 @@ export function WeightScreen() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const val = Number(weightInput);
+    const val = Math.round(fromWeight(Number(weightInput)) * 10) / 10;
+    const exact = fromWeight(Number(weightInput));
     if (!Number.isFinite(val) || val < 30 || val > 300) {
-      setError(t('weight.validation'));
+      setError(t('weight.validation', { min: minWeight, max: maxWeight, wu: weightUnit }));
       return;
     }
     setSaving(true);
     setError(null);
     try {
-      await addWeightEntry(Math.round(val * 10) / 10, dateInput);
+      await addWeightEntry(exact, dateInput);
       setModalOpen(false);
     } catch (saveError) {
       setError(getLocalizedClientError(saveError, t, 'weight.error'));
@@ -78,11 +81,11 @@ export function WeightScreen() {
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <span className="text-label-md text-ink-muted">{t('profileSetup.currentWeight')}</span>
             <span className="text-headline-lg-mobile text-ink tabular-nums">
-              {currentKg !== null ? `${formatNumber(currentKg, { maximumFractionDigits: 1 })} kg` : '— kg'}
+              {currentKg !== null ? `${weightNumber(currentKg)} ${weightUnit}` : `— ${weightUnit}`}
             </span>
             {monthDelta !== null && (
               <span className="text-label-sm px-2 py-0.5 rounded-full bg-accent-soft text-on-accent w-fit tabular-nums">
-                {monthDelta > 0 ? `+${formatNumber(monthDelta, { maximumFractionDigits: 1 })}` : formatNumber(monthDelta, { maximumFractionDigits: 1 })} kg
+                {monthDelta > 0 ? `+${weightNumber(monthDelta)}` : weightNumber(monthDelta)} {weightUnit}
               </span>
             )}
           </article>
@@ -90,13 +93,13 @@ export function WeightScreen() {
           <article className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1">
             <span className="text-label-md text-ink-muted">{t('profileSetup.targetWeight')}</span>
             <span className="text-headline-lg-mobile text-ink tabular-nums">
-              {targetKg !== null ? `${formatNumber(targetKg, { maximumFractionDigits: 1 })} kg` : '— kg'}
+              {targetKg !== null ? `${weightNumber(targetKg)} ${weightUnit}` : `— ${weightUnit}`}
             </span>
             {currentKg !== null && targetKg !== null && (
               <span className="text-label-sm text-ink-muted tabular-nums">
                 {Math.abs(currentKg - targetKg) < 0.1
                   ? t('weight.reached')
-                  : t('weight.remaining', { amount: formatNumber(Math.abs(currentKg - targetKg), { maximumFractionDigits: 1 }) })}
+                  : t('weight.remaining', { amount: weightNumber(Math.abs(currentKg - targetKg)), wu: weightUnit })}
               </span>
             )}
           </article>
@@ -119,7 +122,7 @@ export function WeightScreen() {
             <h2 className="text-title-lg text-ink">{t('weight.change')}</h2>
             {firstKg !== null && currentKg !== null && (
               <span className="text-label-md text-ink-muted tabular-nums">
-                {formatNumber(firstKg, { maximumFractionDigits: 1 })} {language === 'ar' ? '←' : '→'} {formatNumber(currentKg, { maximumFractionDigits: 1 })} kg
+                {weightNumber(firstKg)} {language === 'ar' ? '←' : '→'} {weightNumber(currentKg)} {weightUnit}
               </span>
             )}
           </div>
@@ -143,13 +146,13 @@ export function WeightScreen() {
                   </defs>
                   <XAxis dataKey="dateLabel" reversed={language === 'ar'} tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
                   <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
-                  <Tooltip formatter={(v) => [`${formatNumber(Number(v ?? 0), { maximumFractionDigits: 1 })} kg`, t('weight.tooltip')]} />
+                  <Tooltip formatter={(v) => [`${formatNumber(Number(v ?? 0), { maximumFractionDigits: 1 })} ${weightUnit}`, t('weight.tooltip')]} />
                   {targetKg !== null && (
-                    <ReferenceLine y={targetKg} stroke="#E5E7EB" strokeDasharray="4 4" />
+                    <ReferenceLine y={toWeight(targetKg)} stroke="#E5E7EB" strokeDasharray="4 4" />
                   )}
                   <Area
                     type="monotone"
-                    dataKey="weightKg"
+                    dataKey="weight"
                     stroke="var(--cr-primary)"
                     strokeWidth={3}
                     fill="url(#weightArea)"
@@ -199,16 +202,16 @@ export function WeightScreen() {
             </div>
 
             <label className="flex flex-col gap-1">
-              <span className="text-label-md text-ink">{t('common.weight')} (kg)</span>
+              <span className="text-label-md text-ink">{t('common.weight')} ({weightUnit})</span>
               <input
                 type="number"
                 step="0.1"
-                min={30}
-                max={300}
+                min={minWeight}
+                max={maxWeight}
                 required
                 value={weightInput}
                 onChange={(e) => setWeightInput(e.target.value)}
-                placeholder="65.0"
+                placeholder={String(toWeight(65))}
                 className="w-full min-h-[48px] px-4 rounded-lg bg-surface-low border border-outline-variant text-headline-sm text-ink tabular-nums focus:outline-none"
               />
             </label>

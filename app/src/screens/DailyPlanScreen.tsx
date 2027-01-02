@@ -1,3 +1,4 @@
+import { useUnits } from '../lib/useUnits';
 import { ArrowLeft, BadgeCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -11,6 +12,7 @@ import { LanguageSelector } from '../i18n/LanguageSelector';
 export function DailyPlanScreen() {
   const navigate = useNavigate();
   const { t, formatNumber, plural } = useI18n();
+  const { weightUnit, weightNumber } = useUnits();
   const { state, saveOnboardingProfile } = useAppState();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,14 +100,15 @@ export function DailyPlanScreen() {
             {plan.estimatedWeeks ? (
               <>
                 {t('plan.reachTarget', {
-                  weight: formatNumber(d.targetWeightKg as number, { maximumFractionDigits: 1 }),
+                  weight: weightNumber(d.targetWeightKg as number),
+                  wu: weightUnit,
                   count: formatNumber(plan.estimatedWeeks),
                   unit: plural({ zero: 'common.week.zero', one: 'common.week.one', two: 'common.week.two', few: 'common.week.few', many: 'common.week.many', other: 'common.week.other' }, plan.estimatedWeeks),
                 })}
               </>
             ) : (
               <>
-                {t('plan.maintain', { weight: formatNumber(d.targetWeightKg as number, { maximumFractionDigits: 1 }) })}
+                {t('plan.maintain', { weight: weightNumber(d.targetWeightKg as number), wu: weightUnit })}
               </>
             )}
           </p>

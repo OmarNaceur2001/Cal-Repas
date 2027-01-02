@@ -1,3 +1,6 @@
+import { UnitToggle } from '../components/UnitToggle';
+import { cmToFeetInches, feetInchesToCm, fromDisplayWeight, toDisplayWeight, type UnitSystem } from '../lib/units';
+import { useUnits } from '../lib/useUnits';
 import { ArrowLeft, CheckCircle2, Mars, Venus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
@@ -20,36 +23,54 @@ export function ProfileSetupScreen() {
   const [sex, setSex] = useState<Sex>(draft.sex);
   const [age, setAge] = useState<string>(draft.age === '' ? '' : String(draft.age));
   const [heightCm, setHeightCm] = useState<string>(draft.heightCm === '' ? '' : String(draft.heightCm));
-  const [currentWeightKg, setCurrentWeightKg] = useState<string>(
-    draft.currentWeightKg === '' ? '' : String(draft.currentWeightKg),
+  const { system, weightUnit, weightNumber, toWeight, fromWeight, minWeight, maxWeight } = useUnits();
+  const initialHeight = draft.heightCm === '' ? null : cmToFeetInches(draft.heightCm);
+  const [feet, setFeet] = useState(initialHeight ? String(initialHeight.feet) : '');
+  const [inches, setInches] = useState(initialHeight ? String(initialHeight.inches) : '');
+  // Weight inputs hold the value in the unit shown on screen.
+  const [currentWeight, setCurrentWeight] = useState<string>(
+    draft.currentWeightKg === '' ? '' : String(toWeight(draft.currentWeightKg)),
   );
-  const [targetWeightKg, setTargetWeightKg] = useState<string>(
-    draft.targetWeightKg === '' ? '' : String(draft.targetWeightKg),
+  const [targetWeight, setTargetWeight] = useState<string>(
+    draft.targetWeightKg === '' ? '' : String(toWeight(draft.targetWeightKg)),
   );
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(draft.activityLevel);
   const [error, setError] = useState<string | null>(null);
 
+  const convertInputs = (next: UnitSystem) => {
+    const convert = (value: string) =>
+      value === '' ? '' : String(toDisplayWeight(fromDisplayWeight(Number(value), system), next));
+    setCurrentWeight(convert(currentWeight));
+    setTargetWeight(convert(targetWeight));
+    if (next === 'imperial' && heightCm !== '') {
+      const height = cmToFeetInches(Number(heightCm));
+      setFeet(String(height.feet));
+      setInches(String(height.inches));
+    }
+    if (next === 'metric' && feet !== '') setHeightCm(String(feetInchesToCm(Number(feet), Number(inches))));
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const ageNum = Number(age);
-    const heightNum = Number(heightCm);
-    const currNum = Number(currentWeightKg);
-    const targetNum = Number(targetWeightKg);
+    const heightNum = system === 'imperial' ? feetInchesToCm(Number(feet), Number(inches)) : Number(heightCm);
+    const currNum = fromWeight(Number(currentWeight));
+    const targetNum = fromWeight(Number(targetWeight));
 
     if (!Number.isInteger(ageNum) || ageNum < 18 || ageNum > 120) {
       setError(t('profileSetup.ageError'));
       return;
     }
     if (!Number.isFinite(heightNum) || heightNum < 100 || heightNum > 250) {
-      setError(t('profileSetup.heightError'));
+      setError(t('profileSetup.heightError', system === 'imperial' ? { min: "3'4\"", max: "8'2\"" } : { min: '100 cm', max: '250 cm' }));
       return;
     }
     if (!Number.isFinite(currNum) || currNum < 30 || currNum > 300) {
-      setError(t('profileSetup.currentWeightError'));
+      setError(t('profileSetup.currentWeightError', { min: minWeight, max: maxWeight, wu: weightUnit }));
       return;
     }
     if (!Number.isFinite(targetNum) || targetNum < 30 || targetNum > 300) {
-      setError(t('profileSetup.targetWeightError'));
+      setError(t('profileSetup.targetWeightError', { min: minWeight, max: maxWeight, wu: weightUnit }));
       return;
     }
     const targetBmi = calculateBmi(targetNum, heightNum);
@@ -57,7 +78,8 @@ export function ProfileSetupScreen() {
       const minHealthyKg = Math.ceil(18.5 * Math.pow(heightNum / 100, 2) * 10) / 10;
       setError(t('profileSetup.bmiError', {
         bmi: formatNumber(targetBmi, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-        weight: formatNumber(minHealthyKg, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        weight: weightNumber(minHealthyKg),
+        wu: weightUnit,
       }));
       return;
     }
@@ -151,6 +173,8 @@ export function ProfileSetupScreen() {
               </div>
             </div>
 
+            <div className="flex justify-end"><UnitToggle onChange={convertInputs} /></div>
+
             <div className="grid grid-cols-2 gap-2">
               <label className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1 border border-transparent focus-within:border-outline-variant">
                 <span className="text-label-md text-ink-muted">{t('profileSetup.age')}</span>
@@ -171,11 +195,20 @@ export function ProfileSetupScreen() {
 
               <label className="rounded-card bg-surface p-4 shadow-card flex flex-col gap-1 border border-transparent focus-within:border-outline-variant">
                 <span className="text-label-md text-ink-muted">{t('profileSetup.height')}</span>
+                {system === 'imperial' ? (
+                  <div dir="ltr" className="flex items-baseline gap-1">
+                    <input type="number" min={3} max={8} required aria-label="ft" value={feet} onChange={(e) => setFeet(e.target.value)} placeholder="5" className="w-8 p-0 border-0 bg-transparent text-headline-md text-ink tabular-nums focus:outline-none" />
+                    <span className="text-label-md text-ink-muted">ft</span>
+                    <input type="number" min={0} max={11} required aria-label="in" value={inches} onChange={(e) => setInches(e.target.value)} placeholder="7" className="w-10 p-0 border-0 bg-transparent text-headline-md text-ink tabular-nums focus:outline-none" />
+                    <span className="text-label-md text-ink-muted">in</span>
+                  </div>
+                ) : (
                 <div className="flex items-baseline gap-1">
                   <input
                     type="number"
                     min={100}
                     max={250}
+                    step="0.1"
                     required
                     value={heightCm}
                     onChange={(e) => setHeightCm(e.target.value)}
@@ -184,6 +217,7 @@ export function ProfileSetupScreen() {
                   />
                   <span className="text-label-md text-ink-muted">cm</span>
                 </div>
+                )}
               </label>
             </div>
 
@@ -194,15 +228,15 @@ export function ProfileSetupScreen() {
                   <input
                     type="number"
                     step="0.1"
-                    min={30}
-                    max={300}
+                    min={minWeight}
+                    max={maxWeight}
                     required
-                    value={currentWeightKg}
-                    onChange={(e) => setCurrentWeightKg(e.target.value)}
-                    placeholder="65.0"
+                    value={currentWeight}
+                    onChange={(e) => setCurrentWeight(e.target.value)}
+                    placeholder={String(toWeight(65))}
                     className="w-16 p-0 border-0 bg-transparent text-headline-md text-ink tabular-nums focus:outline-none"
                   />
-                  <span className="text-label-md text-ink-muted">kg</span>
+                  <span className="text-label-md text-ink-muted">{weightUnit}</span>
                 </div>
               </label>
 
@@ -212,15 +246,15 @@ export function ProfileSetupScreen() {
                   <input
                     type="number"
                     step="0.1"
-                    min={30}
-                    max={300}
+                    min={minWeight}
+                    max={maxWeight}
                     required
-                    value={targetWeightKg}
-                    onChange={(e) => setTargetWeightKg(e.target.value)}
-                    placeholder="60.0"
+                    value={targetWeight}
+                    onChange={(e) => setTargetWeight(e.target.value)}
+                    placeholder={String(toWeight(60))}
                     className="w-16 p-0 border-0 bg-transparent text-headline-md text-accent tabular-nums focus:outline-none"
                   />
-                  <span className="text-label-md text-ink-muted">kg</span>
+                  <span className="text-label-md text-ink-muted">{weightUnit}</span>
                 </div>
               </label>
             </div>

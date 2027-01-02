@@ -1,3 +1,4 @@
+import { useUnits } from '../lib/useUnits';
 import { ArrowLeft, CheckCircle2, Dumbbell, Scale, TrendingDown } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -35,7 +36,8 @@ const GOALS: {
 
 export function GoalSelectionScreen() {
   const navigate = useNavigate();
-  const { t, formatNumber } = useI18n();
+  const { t } = useI18n();
+  const { weightUnit, weightNumber } = useUnits();
   const { state, updateOnboarding } = useAppState();
   const [goal, setGoal] = useState<GoalType>(state.onboardingDraft.goal);
 
@@ -125,8 +127,9 @@ export function GoalSelectionScreen() {
         {hasMismatch && (
           <p className="rounded-lg bg-macro-carbs-soft text-amber-900 px-4 py-3 text-label-md">
             {t('goal.mismatch', {
-              target: formatNumber(target, { maximumFractionDigits: 1 }),
-              current: formatNumber(curr, { maximumFractionDigits: 1 }),
+              target: weightNumber(target),
+              current: weightNumber(curr),
+              wu: weightUnit,
             })}
           </p>
         )}
